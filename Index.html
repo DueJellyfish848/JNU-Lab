@@ -1,0 +1,2664 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-vibe="aurora" data-tab="grades">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" id="themeColorMeta" />
+  <meta name="description" content="SGPA, FGPA, Attendance & daily motivation tool built for JNU students on r/jnu by u/Due-Jellyfish848. Private local-only browser storage." />
+  <meta property="og:title" content="JNU Lab — SGPA, FGPA & Attendance (r/jnu)" />
+  <meta property="og:description" content="SGPA, FGPA, Attendance & daily motivation tool built for JNU students on r/jnu by u/Due-Jellyfish848. Private local-only browser storage." />
+  <meta property="og:type" content="website" />
+  <title>JNU Lab — SGPA, FGPA &amp; Attendance (r/jnu)</title>
+  <style>
+    /* ================= DESIGN TOKENS ================= */
+    :root {
+      --bg: #000000;
+      --card: #0A0C12;
+      --card-2: #111521;
+      --input-bg: #121724;
+      --select-bg: #0F1320;
+      --select-fg: #F3F4F6;
+      --border: #1D2230;
+      --border-strong: #2E364D;
+      --text: #F3F4F6;
+      --muted: #9CA3AF;
+      --dim: #6B7280;
+      --dock-bg: rgba(8, 10, 16, 0.96);
+      --ok: #10B981;
+      --warn: #F59E0B;
+      --bad: #EF4444;
+
+      /* Per-tab accent gradients — Aurora (default) */
+      --g1: #10B981; --g2: #06B6D4;
+      --a1: #0EA5E9; --a2: #6366F1;
+      --o1: #8B5CF6; --o2: #EC4899;
+      --q1: #F59E0B; --q2: #F43F5E;
+
+      --acc1: var(--g1);
+      --acc2: var(--g2);
+      --radius: 16px;
+      --radius-sm: 12px;
+      --radius-pill: 999px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #F5F4F0;
+      --card: #FFFFFF;
+      --card-2: #F8F7F3;
+      --input-bg: #F0EFEA;
+      --select-bg: #FFFFFF;
+      --select-fg: #111827;
+      --border: #E2E0D8;
+      --border-strong: #C9C6BA;
+      --text: #111827;
+      --muted: #4B5563;
+      --dim: #6B7280;
+      --dock-bg: rgba(255, 255, 255, 0.96);
+    }
+
+    html[data-vibe="mint"] {
+      --g1: #059669; --g2: #2DD4BF;
+      --a1: #06B6D4; --a2: #3B82F6;
+      --o1: #14B8A6; --o2: #6366F1;
+      --q1: #10B981; --q2: #0EA5E9;
+    }
+
+    html[data-vibe="sunset"] {
+      --g1: #F97316; --g2: #EC4899;
+      --a1: #F59E0B; --a2: #EF4444;
+      --o1: #EC4899; --o2: #8B5CF6;
+      --q1: #FBBF24; --q2: #FB7185;
+    }
+
+    html[data-tab="grades"]     { --acc1: var(--g1); --acc2: var(--g2); }
+    html[data-tab="attendance"] { --acc1: var(--a1); --acc2: var(--a2); }
+    html[data-tab="overall"]    { --acc1: var(--o1); --acc2: var(--o2); }
+    html[data-tab="quotes"]     { --acc1: var(--q1); --acc2: var(--q2); }
+
+    /* ================= BASE RESET (NO body::before/after) ================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+    .hidden, [hidden] { display: none !important; }
+    .num, .mono { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .dim { color: var(--dim); font-size: 12.5px; }
+    .grad-text {
+      background: linear-gradient(120deg, var(--acc1), var(--acc2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* ================= ERROR & SHARE BANNERS ================= */
+    #errorBanner {
+      background: #450A0A;
+      color: #FEE2E2;
+      border-bottom: 1px solid #DC2626;
+      padding: 10px 14px;
+      font-size: 13px;
+      position: relative;
+      z-index: 250;
+    }
+    #shareBanner {
+      background: var(--card-2);
+      border: 1px solid var(--acc1);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+    }
+    .banner-inner {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ================= TOAST (STRICTLY NON-BLOCKING) ================= */
+    #toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 90vw;
+      padding: 9px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--card-2);
+      border: 1px solid var(--acc1);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      pointer-events: none !important;
+      z-index: 400;
+    }
+
+    /* ================= LAYOUT ================= */
+    .container {
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 14px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    header.site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      min-height: 58px;
+      padding: 8px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .reddit-link {
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: rgba(156, 163, 175, 0.55);
+      text-underline-offset: 3px;
+      pointer-events: auto;
+      position: relative;
+      z-index: 2;
+      padding: 6px 2px;
+      margin: -6px -2px;
+      display: inline-block;
+      transition: color 0.15s ease, text-decoration-color 0.15s ease;
+    }
+    .reddit-link:hover, .reddit-link:active, .reddit-link:focus-visible {
+      color: var(--acc1);
+      text-decoration-color: var(--acc1);
+    }
+    .reddit-pill-link {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      pointer-events: auto;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .reddit-pill-link:hover, .reddit-pill-link:active, .reddit-pill-link:focus-visible {
+      border-color: var(--acc1);
+      color: var(--acc1);
+    }
+
+    main.app-main {
+      position: relative;
+      z-index: 10;
+      padding-top: 12px;
+      padding-bottom: 170px;
+    }
+
+    /* ================= NATIVE MOBILE CONTROLS ================= */
+    input, select, textarea, button {
+      font-family: inherit;
+      font-size: 16px;
+      min-height: 44px;
+      color: var(--text);
+    }
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 16px;
+      line-height: 1.3;
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background-color: var(--input-bg);
+      color: var(--text);
+      outline: none;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--acc1);
+    }
+    .select {
+      -webkit-appearance: none;
+      appearance: none;
+      padding-right: 36px;
+      background-color: var(--select-bg);
+      color: var(--select-fg);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 16px 16px;
+      cursor: pointer;
+    }
+    .select option {
+      background-color: var(--select-bg);
+      color: var(--select-fg);
+    }
+    .textarea {
+      min-height: 92px;
+      resize: vertical;
+      font-family: var(--mono);
+    }
+    .micro-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      min-height: 20px;
+      accent-color: var(--acc1);
+      cursor: pointer;
+    }
+    input[type="range"] {
+      width: 100%;
+      min-height: 44px;
+      accent-color: var(--acc1);
+      cursor: pointer;
+    }
+
+    /* ================= BUTTONS, CHIPS, BADGES ================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--card-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn-grad {
+      border: 0;
+      background: linear-gradient(120deg, var(--acc1), var(--acc2));
+      color: #000000;
+      font-weight: 800;
+    }
+    .btn-danger {
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #FCA5A5;
+      background: rgba(239, 68, 68, 0.14);
+    }
+    html[data-theme="light"] .btn-danger { color: #B91C1C; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: linear-gradient(120deg, var(--acc1), var(--acc2));
+      color: #000000;
+      border-color: transparent;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border-strong);
+      background: var(--card-2);
+    }
+    .badge-ok { color: #34D399; border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.14); }
+    .badge-warn { color: #FBBF24; border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.14); }
+    .badge-bad { color: #F87171; border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.14); }
+    html[data-theme="light"] .badge-ok { color: #047857; }
+    html[data-theme="light"] .badge-warn { color: #B45309; }
+    html[data-theme="light"] .badge-bad { color: #B91C1C; }
+
+    /* ================= CARDS ================= */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .subcard {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+
+    /* ================= DAILY BOOST BANNER ================= */
+    .quote-banner {
+      margin-bottom: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      background: var(--card);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .quote-banner-text { flex: 1; min-width: 190px; font-size: 13.5px; }
+    .quote-banner-text strong {
+      color: var(--q1);
+      margin-right: 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* ================= SGPA GAUGE & STATS ================= */
+    .summary-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: center; }
+    @media (min-width: 600px) { .summary-grid { grid-template-columns: 148px 1fr; } }
+    .gauge {
+      width: 144px;
+      height: 144px;
+      border-radius: 50%;
+      margin: 0 auto;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--acc1) 0deg, var(--acc2) 0deg, var(--border) 0deg);
+      padding: 12px;
+    }
+    .gauge-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .gauge-val { font-size: 30px; font-weight: 800; line-height: 1; }
+    .gauge-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 480px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+    .stat-k { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .stat-v { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .dist-bar { display: flex; width: 100%; height: 10px; border-radius: 999px; overflow: hidden; background: var(--input-bg); gap: 2px; }
+    .dist-seg { height: 100%; }
+
+    /* ================= COURSE CARDS ================= */
+    .course-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .course-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: end;
+    }
+    .course-grid .col-name { grid-column: 1 / -1; }
+    @media (min-width: 620px) {
+      .course-grid { grid-template-columns: 2fr 92px 118px auto; }
+      .course-grid .col-name { grid-column: auto; }
+    }
+    .course-more {
+      border-top: 1px dashed var(--border-strong);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    /* ================= GRIDS & PROGRESS ================= */
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 600px) { .grid-2 { grid-template-columns: repeat(2, 1fr); } }
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
+    .scale-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
+    .progress-track { width: 100%; height: 9px; border-radius: 999px; background: var(--input-bg); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; }
+    .checkin-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .checkin-row .btn { padding: 6px 2px; font-size: 13px; }
+    .checkin-item { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .checkin-item:last-child { border-bottom: none; padding-bottom: 4px; }
+    .checkin-name { display: block; font-size: 16px; font-weight: 600; color: var(--text); line-height: 1.3; word-break: break-word; }
+    .checkin-btns { display: flex; gap: 10px; align-items: center; flex-wrap: nowrap; }
+    .att-btn { min-width: 48px; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); background: var(--card-2); color: var(--text); cursor: pointer; }
+    .att-btn-p:active, .att-btn-p.is-active { background: rgba(16, 185, 129, 0.22); border-color: #10B981; color: #34D399; }
+    .att-btn-a:active, .att-btn-a.is-active { background: rgba(244, 63, 94, 0.22); border-color: #F43F5E; color: #FB7185; }
+    .att-btn-l:active, .att-btn-l.is-active { background: rgba(245, 158, 11, 0.22); border-color: #F59E0B; color: #FBBF24; }
+    .att-btn-c:active, .att-btn-c.is-active { background: rgba(148, 163, 184, 0.22); border-color: #64748B; color: #CBD5E1; }
+
+    /* ================= FLOATING MINI SGPA BAR (WRAPPER pointer-events:none) ================= */
+    #miniSgpaBar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 78px;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 35;
+    }
+    #miniSgpaPill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      min-height: 40px;
+      border-radius: var(--radius-pill);
+      background: var(--card-2);
+      border: 1px solid var(--acc1);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 800;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ================= FIXED BOTTOM DOCK ================= */
+    nav.bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: var(--dock-bg);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    }
+    .dock-inner {
+      max-width: 800px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .dock-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 44px;
+      padding: 8px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .dock-btn.active {
+      background: linear-gradient(120deg, var(--acc1), var(--acc2));
+      color: #000000;
+    }
+
+    /* ================= FOOTER ================= */
+    footer.site-footer {
+      margin-top: 24px;
+      padding: 16px 10px 8px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* ================= MODALS (DIRECTLY UNDER <body>, STRICT HIDING) ================= */
+    .modal-backdrop[hidden] {
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+    .modal-backdrop {
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(0, 0, 0, 0.82);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.is-open {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 620px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Dismissible global error banner (starts hidden) -->
+  <div id="errorBanner" hidden>
+    <div class="banner-inner">
+      <span id="errorBannerMsg">An error occurred.</span>
+      <div class="row">
+        <button class="btn btn-sm btn-danger" type="button" data-action="err-reset">Reset Data</button>
+        <button class="btn btn-sm" type="button" data-action="err-dismiss">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact toast pill (strictly pointer-events: none) -->
+  <div id="toast" hidden role="status" aria-live="polite"></div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <div class="brand-title"><span class="grad-text">JNU Lab</span></div>
+        <div class="brand-sub"><a class="reddit-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer">r/jnu</a> · <a class="reddit-link" href="https://www.reddit.com/user/Due-Jellyfish848/" target="_blank" rel="noopener noreferrer">u/Due-Jellyfish848</a></div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm" type="button" id="themeToggleBtn" data-action="toggle-theme">Light</button>
+        <button class="btn btn-sm" type="button" data-action="open-settings">Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container app-main">
+    <!-- Incoming #share= hash banner (non-blocking) -->
+    <div id="shareBanner" hidden>
+      <div class="banner-inner">
+        <span id="shareBannerMsg">Shared semester sheet detected.</span>
+        <div class="row">
+          <button class="btn btn-sm btn-grad" type="button" data-action="load-share">Load Shared Sheet as New Profile</button>
+          <button class="btn btn-sm" type="button" data-action="dismiss-share">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Daily Boost Banner -->
+    <section class="quote-banner" id="quoteBanner">
+      <div class="quote-banner-text" id="bannerQuoteText">
+        <strong>Daily Boost</strong> Small daily progress beats last-night panic.
+      </div>
+      <div class="row">
+        <button class="btn btn-sm" type="button" data-action="banner-next">Next</button>
+        <button class="btn btn-sm" type="button" data-action="banner-hide">Hide</button>
+      </div>
+    </section>
+
+    <!-- ================= TAB 1: GRADES ================= -->
+    <section id="tab-grades" class="stack">
+      <div class="card stack">
+        <div class="between">
+          <div style="flex:1; min-width:190px;">
+            <label class="micro-label" for="profileSelect">Scenario Profile</label>
+            <select class="select" id="profileSelect"></select>
+          </div>
+          <div class="row" style="align-self:flex-end;">
+            <button class="btn btn-sm" type="button" data-action="new-profile">+ New</button>
+            <button class="btn btn-sm" type="button" data-action="dup-profile">Duplicate</button>
+            <button class="btn btn-sm btn-danger" type="button" data-action="del-profile">Delete</button>
+          </div>
+        </div>
+        <div id="delProfileConfirm" hidden class="subcard between">
+          <span class="dim">Delete this profile?</span>
+          <div class="row">
+            <button class="btn btn-sm btn-danger" type="button" data-action="confirm-del-profile">Yes, Delete</button>
+            <button class="btn btn-sm" type="button" data-action="cancel-del-profile">Cancel</button>
+          </div>
+        </div>
+
+        <div class="between">
+          <div class="row">
+            <button class="chip" type="button" id="scale9Btn" data-action="set-scale" data-scale="9">9-Point (Standard JNU)</button>
+            <button class="chip" type="button" id="scale10Btn" data-action="set-scale" data-scale="10">10-Point (Optional / SoE)</button>
+          </div>
+          <div class="row">
+            <span class="dim">Preset:</span>
+            <button class="btn btn-sm" type="button" data-action="preset" data-preset="ma4">4-Sem MA</button>
+            <button class="btn btn-sm" type="button" data-action="preset" data-preset="ba">BA Honours</button>
+            <button class="btn btn-sm" type="button" data-action="preset" data-preset="soe">SoE 10-Pt</button>
+          </div>
+        </div>
+
+        <div class="row" id="semPillsWrap"></div>
+      </div>
+
+      <!-- SGPA Gauge Card -->
+      <div class="card stack" id="sgpaGaugeCard">
+        <div class="summary-grid">
+          <div class="gauge" id="sgpaGauge">
+            <div class="gauge-inner">
+              <div class="gauge-val num" id="sgpaVal">0.00</div>
+              <div class="gauge-lbl" id="sgpaScaleLbl">SGPA / 9</div>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="between">
+              <div>
+                <h2 style="margin:0; font-size:19px;" id="activeSemHeading">Sem 1</h2>
+                <div class="dim" id="sgpaSubNote">9-Point Scale · Non-GPA excluded</div>
+              </div>
+              <div class="row" id="sgpaGuardrails"></div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-box"><div class="stat-k">Credits</div><div class="stat-v num" id="statCr">0</div></div>
+              <div class="stat-box"><div class="stat-k">Weighted Pts</div><div class="stat-v num" id="statPts">0</div></div>
+              <div class="stat-box"><div class="stat-k">Est. %</div><div class="stat-v num" id="statPct">0%</div></div>
+              <div class="stat-box"><div class="stat-k">Approx. 4.0 GPA</div><div class="stat-v num" id="stat4">0.00</div></div>
+            </div>
+            <div>
+              <div class="dim" style="margin-bottom:4px;">Grade Distribution</div>
+              <div class="dist-bar" id="distBar"></div>
+            </div>
+            <div class="row">
+              <button class="btn btn-sm btn-grad" type="button" data-action="open-png">PNG Card</button>
+              <button class="btn btn-sm" type="button" data-action="copy-summary">Copy Summary</button>
+              <button class="btn btn-sm" type="button" data-action="share-link">Share Link</button>
+              <button class="btn btn-sm" type="button" data-action="export-csv">Export CSV</button>
+            </div>
+            <div id="shareLinkFallback" hidden class="subcard stack">
+              <span class="dim">Share link (anonymized — no course names included):</span>
+              <input class="input mono" type="text" id="shareLinkInput" readonly />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Courses Card -->
+      <div class="card stack">
+        <div class="between">
+          <div>
+            <h3 style="margin:0; font-size:17px;">Courses</h3>
+            <div class="dim">Edit name, credits, or grade directly below.</div>
+          </div>
+          <div class="row">
+            <button class="btn btn-sm" type="button" data-action="open-paste">Paste Result Text</button>
+            <button class="btn btn-sm btn-grad" type="button" data-action="add-course">+ Add Course</button>
+          </div>
+        </div>
+        <div id="courseList" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: ATTENDANCE ================= -->
+    <section id="tab-attendance" class="stack" hidden>
+      <div class="card stack">
+        <div class="between">
+          <div>
+            <h2 style="margin:0; font-size:19px;">Attendance Tracker</h2>
+            <div class="dim" id="attOverallSummary">Overall: 0/0 (100.0%)</div>
+          </div>
+          <div class="row">
+            <div style="width:94px;">
+              <label class="micro-label" for="attGlobalTarget">Target %</label>
+              <input class="input num" id="attGlobalTarget" type="number" min="1" max="100" inputmode="numeric" />
+            </div>
+            <label class="row dim" style="gap:6px; cursor:pointer; align-self:flex-end; min-height:44px;">
+              <input type="checkbox" id="attLeaveAsPresent" /> Count Leave as Present
+            </label>
+            <button class="btn btn-sm" type="button" data-action="att-undo" style="align-self:flex-end;">Undo Last</button>
+          </div>
+        </div>
+
+        <div class="subcard stack">
+          <div class="between">
+            <strong style="font-size:14px;" id="todayHeading">Today's Check-in</strong>
+            <button class="btn btn-sm" type="button" data-action="toggle-timetable">Edit Timetable</button>
+          </div>
+          <div id="todayCheckinList" class="stack"></div>
+
+          <div id="timetablePanel" hidden class="stack" style="border-top:1px dashed var(--border-strong); padding-top:10px;">
+            <div class="row" id="ttDayPills"></div>
+            <div class="row">
+              <select class="select" id="ttSubSelect" style="flex:1; min-width:150px;"></select>
+              <input class="input" id="ttTimeInput" type="text" placeholder="09:00 AM" style="width:120px;" />
+              <button class="btn btn-sm btn-grad" type="button" data-action="tt-add">+ Add Slot</button>
+            </div>
+            <div id="ttSlotList" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div style="flex:1; min-width:180px;">
+            <label class="micro-label" for="newSubName">New Subject</label>
+            <input class="input" id="newSubName" type="text" placeholder="e.g., Political Theory" />
+          </div>
+          <div style="width:108px;">
+            <label class="micro-label" for="newSubTarget">Target %</label>
+            <input class="input num" id="newSubTarget" type="number" min="1" max="100" inputmode="numeric" placeholder="75" />
+          </div>
+          <button class="btn btn-grad" type="button" data-action="att-add-sub" style="align-self:flex-end;">+ Add Subject</button>
+        </div>
+      </div>
+
+      <div id="attendanceList" class="grid-2"></div>
+    </section>
+
+    <!-- ================= TAB 3: OVERALL ================= -->
+    <section id="tab-overall" class="stack" hidden>
+      <div class="card stack">
+        <div class="between">
+          <div>
+            <h2 style="margin:0; font-size:19px;">Overall FGPA / CGPA</h2>
+            <div class="dim" id="fgpaModeNote">Synced from Grades.</div>
+          </div>
+          <div class="row">
+            <button class="chip active" type="button" id="fgpaSyncBtn" data-action="fgpa-mode" data-mode="sync">Sync from Grades</button>
+            <button class="chip" type="button" id="fgpaManualBtn" data-action="fgpa-mode" data-mode="manual">Manual</button>
+          </div>
+        </div>
+
+        <div id="fgpaManualWrap" hidden class="stack">
+          <div class="row">
+            <button class="btn btn-sm btn-grad" type="button" data-action="add-manual-sem">+ Add Semester Row</button>
+          </div>
+          <div id="manualSemList" class="stack"></div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-k">Current FGPA</div><div class="stat-v num grad-text" id="fgpaVal">0.00</div></div>
+          <div class="stat-box"><div class="stat-k">Graded Credits</div><div class="stat-v num" id="fgpaCr">0</div></div>
+          <div class="stat-box"><div class="stat-k">Est. %</div><div class="stat-v num" id="fgpaPct">0%</div></div>
+          <div class="stat-box"><div class="stat-k">Approx. 4.0 GPA</div><div class="stat-v num" id="fgpa4">0.00</div></div>
+        </div>
+        <div class="dim" id="supersededNote"></div>
+
+        <div class="subcard">
+          <div class="dim" style="margin-bottom:6px;">Semester Trajectory</div>
+          <div id="trajectoryChartWrap"></div>
+        </div>
+      </div>
+
+      <!-- Target Planner -->
+      <div class="card stack">
+        <h3 style="margin:0; font-size:17px;">Target Planner</h3>
+        <div class="grid-3">
+          <div>
+            <label class="micro-label" for="goalTargetInput">Target FGPA</label>
+            <input class="input num" id="goalTargetInput" type="number" step="0.05" min="0" max="10" inputmode="decimal" />
+          </div>
+          <div>
+            <label class="micro-label" for="goalRemSemsInput">Remaining Semesters</label>
+            <input class="input num" id="goalRemSemsInput" type="number" step="1" min="1" max="12" inputmode="numeric" />
+          </div>
+          <div>
+            <label class="micro-label" for="goalCrPerSemInput">Credits per Sem</label>
+            <input class="input num" id="goalCrPerSemInput" type="number" step="0.5" min="1" max="40" inputmode="decimal" />
+          </div>
+        </div>
+        <div class="subcard stack">
+          <div class="between">
+            <strong>Required Avg SGPA: <span class="num grad-text" id="goalReqVal">0.00</span></strong>
+            <span class="badge" id="goalStatusBadge">Calculating</span>
+          </div>
+          <div>
+            <label class="micro-label" for="goalSlider">What-If SGPA: <span class="num" id="goalSliderVal">0.00</span> → Projected FGPA: <span class="num grad-text" id="goalProjVal">0.00</span></label>
+            <input type="range" id="goalSlider" min="0" max="9" step="0.05" />
+          </div>
+        </div>
+        <div class="grid-3" id="goalPathsWrap"></div>
+      </div>
+
+      <!-- Bidirectional % & Unofficial 4.0 Converter -->
+      <div class="card stack">
+        <h3 style="margin:0; font-size:17px;">Bidirectional % &amp; 4.0 GPA Converter</h3>
+        <div>
+          <label class="micro-label" for="convPresetSelect">Conversion Formula</label>
+          <select class="select" id="convPresetSelect">
+            <option value="jnu">JNU-style (FGPA × 10)</option>
+            <option value="linear">Linear (FGPA / maxScale × 100)</option>
+            <option value="custom">Custom: (GPA × m) + c</option>
+          </select>
+        </div>
+        <div class="grid-2" id="convCustomRow" hidden>
+          <div>
+            <label class="micro-label" for="convMultInput">Multiplier (m)</label>
+            <input class="input num" id="convMultInput" type="number" step="0.1" min="0.1" max="20" inputmode="decimal" />
+          </div>
+          <div>
+            <label class="micro-label" for="convOffInput">Offset (c)</label>
+            <input class="input num" id="convOffInput" type="number" step="0.5" min="-20" max="20" inputmode="decimal" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="micro-label" for="convGpaInput">SGPA / FGPA</label>
+            <input class="input num" id="convGpaInput" type="number" step="0.01" min="0" max="10" inputmode="decimal" />
+          </div>
+          <div>
+            <label class="micro-label" for="convPctInput">Percentage (%)</label>
+            <input class="input num" id="convPctInput" type="number" step="0.1" min="0" max="100" inputmode="decimal" />
+          </div>
+        </div>
+        <div class="subcard">
+          <div class="mono" style="font-size:12.5px;" id="convFormulaNote">Active formula: Est. % = FGPA × 10</div>
+          <div class="dim" style="margin-top:4px;">Approx. 4.0 GPA: <strong class="num" id="conv4Val">0.00</strong> · Rough estimate only — check your target university's own conversion chart.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: QUOTES ================= -->
+    <section id="tab-quotes" class="stack" hidden>
+      <div class="card stack">
+        <div class="between">
+          <div>
+            <h2 style="margin:0; font-size:19px;">Quotes &amp; Freshers' Guide</h2>
+            <div class="dim">Save favorites or add your own motivation notes.</div>
+          </div>
+          <button class="btn btn-sm" type="button" id="showBannerBtn" data-action="banner-show" hidden>Show Daily Boost</button>
+        </div>
+
+        <div class="subcard stack">
+          <div class="micro-label">Add My Own Quote / Note</div>
+          <textarea class="textarea" id="customQuoteInput" placeholder="Write a reminder, exam note, or quote..."></textarea>
+          <div class="row">
+            <input class="input" id="customQuoteAuthor" type="text" placeholder="Optional author or tag (e.g. Exam Night)" style="flex:1; min-width:160px;" />
+            <button class="btn btn-sm btn-grad" type="button" data-action="save-custom-quote">Save to Mine</button>
+          </div>
+        </div>
+
+        <div class="row" id="quoteMoodChips"></div>
+        <div id="quotesGrid" class="grid-2"></div>
+      </div>
+
+      <!-- Freshers' Result-Day Guide -->
+      <div class="card stack">
+        <h3 style="margin:0; font-size:17px;">Freshers' Result-Day Guide</h3>
+        <details class="subcard" open>
+          <summary style="cursor:pointer; font-weight:700;">S, U, I, W, F &amp; Audit</summary>
+          <div class="dim" style="margin-top:8px; line-height:1.6;">
+            <strong>S / U:</strong> Satisfactory / Unsatisfactory (qualifying/non-credit). Excluded from GPA denominator.<br/>
+            <strong>I:</strong> Incomplete (pending viva or evaluation). Excluded until resolved.<br/>
+            <strong>W:</strong> Officially withdrawn. Excluded.<br/>
+            <strong>Audit:</strong> Attended for learning only. Excluded.<br/>
+            <strong>F:</strong> Fail / Backlog (0 grade points). Included in SGPA when enabled until repeated and replaced.
+          </div>
+        </details>
+        <details class="subcard">
+          <summary style="cursor:pointer; font-weight:700;">SGPA vs FGPA &amp; Repeat / Replacement Rules</summary>
+          <div class="dim" style="margin-top:8px; line-height:1.6;">
+            <strong>SGPA</strong> is a single semester's credit-weighted average. <strong>FGPA</strong> is your cumulative average across all semesters. When you link a repeat course using <strong>More → Re-taking an old subject?</strong>, the earlier attempt is marked superseded so credits are not double-counted (unless you toggle "Count both attempts" in Settings).
+          </div>
+        </details>
+      </div>
+
+      <!-- Plain-Text Creator Card -->
+      <div class="card stack">
+        <h3 style="margin:0; font-size:17px;">About JNU Lab</h3>
+        <div class="muted">
+          Student-made grade, attendance, and study companion built for the <a class="reddit-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer"><strong>r/jnu</strong></a> community by <a class="reddit-link" href="https://www.reddit.com/user/Due-Jellyfish848/" target="_blank" rel="noopener noreferrer"><strong>u/Due-Jellyfish848</strong></a>. Everything stays in your browser—no login, no ads, no tracking.
+        </div>
+        <div class="row">
+          <a class="reddit-pill-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer">Open r/jnu ↗</a>
+          <a class="reddit-pill-link" href="https://www.reddit.com/user/Due-Jellyfish848/" target="_blank" rel="noopener noreferrer">u/Due-Jellyfish848 ↗</a>
+        </div>
+        <div class="dim">
+          <strong>Verification:</strong> Always verify final grades, credits, and rules against your official JNU folio/ordinance.<br/>
+          <strong>Feedback:</strong> Share bugs or school/centre credit templates on <a class="reddit-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer">r/jnu</a>.
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      Built for <a class="reddit-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer">r/jnu</a> · <a class="reddit-link" href="https://www.reddit.com/user/Due-Jellyfish848/" target="_blank" rel="noopener noreferrer">u/Due-Jellyfish848</a> · Always verify final grades, credits, and rules against your official JNU folio/ordinance.
+    </footer>
+  </main>
+
+  <!-- Floating Mini SGPA Bar (wrapper pointer-events: none; pill pointer-events: auto) -->
+  <div id="miniSgpaBar">
+    <button type="button" id="miniSgpaPill" data-action="scroll-gauge">
+      <span>SGPA <span class="num grad-text" id="miniSgpaVal">0.00</span></span>
+      <span class="muted">·</span>
+      <span class="muted"><span class="num" id="miniSgpaCr">0</span> cr</span>
+    </button>
+  </div>
+
+  <!-- Fixed Bottom Navigation Dock -->
+  <nav class="bottom-dock" aria-label="Primary Tabs">
+    <div class="dock-inner">
+      <button class="dock-btn active" type="button" data-action="switch-tab" data-tab="grades">Grades</button>
+      <button class="dock-btn" type="button" data-action="switch-tab" data-tab="attendance">Attendance</button>
+      <button class="dock-btn" type="button" data-action="switch-tab" data-tab="overall">Overall</button>
+      <button class="dock-btn" type="button" data-action="switch-tab" data-tab="quotes">Quotes</button>
+    </div>
+  </nav>
+
+  <!-- ================= MODALS (DIRECTLY UNDER <body>) ================= -->
+  <div id="pasteModal" class="modal-backdrop" hidden>
+    <div class="modal-card stack">
+      <div class="between">
+        <h3 style="margin:0; font-size:18px;">Paste Result Text</h3>
+        <button class="btn btn-sm" type="button" data-action="close-modals">Close</button>
+      </div>
+      <div class="dim">One course per line, e.g. <span class="mono">POL201 Indian Politics 4 A+</span> or <span class="mono">ECO202, 4, A</span></div>
+      <textarea class="textarea" id="pasteInput" placeholder="POL201 Indian Politics 4 A+&#10;ECO202, 4, A"></textarea>
+      <div class="row">
+        <button class="btn btn-sm btn-grad" type="button" data-action="parse-paste">Parse</button>
+        <button class="btn btn-sm" type="button" data-action="clear-paste">Clear</button>
+      </div>
+      <div id="pastePreviewWrap" hidden class="stack">
+        <div id="pastePreviewList" class="stack"></div>
+        <button class="btn btn-sm btn-grad" type="button" data-action="commit-paste">Add Selected</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pngModal" class="modal-backdrop" hidden>
+    <div class="modal-card stack">
+      <div class="between">
+        <h3 style="margin:0; font-size:18px;">Result Card PNG</h3>
+        <button class="btn btn-sm" type="button" data-action="close-modals">Close</button>
+      </div>
+      <div id="pngInAppHint" class="subcard dim" hidden style="border-color:rgba(245,158,11,0.55); color:var(--text);">
+        In-app browser detected (Reddit/Instagram/WebView). If Download PNG is blocked, <strong>long-press on the preview image below</strong> to save it directly.
+      </div>
+      <div class="row">
+        <label class="row dim" style="gap:6px; cursor:pointer;"><input type="checkbox" id="pngHideNames" /> Hide Course Names</label>
+        <label class="row dim" style="gap:6px; cursor:pointer;"><input type="checkbox" id="pngIncludeQuote" checked /> Include current quote</label>
+      </div>
+      <img id="pngPreviewImg" alt="JNU Lab Result Card Preview" style="width:100%; max-width:360px; height:auto; border-radius:14px; border:1px solid var(--border); display:block; margin:0 auto; -webkit-touch-callout:default;" />
+      <canvas id="pngWorkCanvas" width="1080" height="1350" style="display:none;"></canvas>
+      <div class="row">
+        <button class="btn btn-grad" type="button" data-action="download-png">Download PNG</button>
+        <button class="btn" type="button" data-action="share-png">Share / Save Image</button>
+        <button class="btn" type="button" data-action="open-png-tab">Open Full Image</button>
+        <button class="btn" type="button" data-action="copy-summary">Copy Text Summary</button>
+      </div>
+      <div id="pngStatus" class="subcard dim" role="status" aria-live="polite">
+        Preview ready. Tap Download PNG or long-press the image above to save.
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal-backdrop" hidden>
+    <div class="modal-card stack">
+      <div class="between">
+        <h3 style="margin:0; font-size:18px;">Settings, Backup &amp; PWA Kit</h3>
+        <button class="btn btn-sm" type="button" data-action="close-modals">Close</button>
+      </div>
+
+      <div class="subcard stack">
+        <div class="between">
+          <strong>Theme</strong>
+          <button class="btn btn-sm" type="button" id="modalThemeBtn" data-action="toggle-theme">Switch to Light Mode</button>
+        </div>
+        <div>
+          <span class="micro-label">Color Vibe</span>
+          <div class="row">
+            <button class="chip" type="button" data-action="set-vibe" data-vibe="aurora">Aurora</button>
+            <button class="chip" type="button" data-action="set-vibe" data-vibe="mint">Cyber Mint</button>
+            <button class="chip" type="button" data-action="set-vibe" data-vibe="sunset">Sunset Pulse</button>
+          </div>
+        </div>
+        <label class="row dim" style="gap:8px; cursor:pointer;">
+          <input type="checkbox" id="optCountF" /> Count F grade in SGPA
+        </label>
+        <label class="row dim" style="gap:8px; cursor:pointer;">
+          <input type="checkbox" id="optCountBoth" /> Count both attempts for repeated courses (override replacement)
+        </label>
+      </div>
+
+      <div class="subcard stack">
+        <div class="between">
+          <strong style="font-size:14px;">Grade Points — 9-Point Scale</strong>
+          <button class="btn btn-sm" type="button" data-action="reset-scale" data-scale="9">Reset Defaults</button>
+        </div>
+        <div class="scale-grid" id="scale9Grid"></div>
+        <div class="between" style="margin-top:6px;">
+          <strong style="font-size:14px;">Grade Points — 10-Point Scale</strong>
+          <button class="btn btn-sm" type="button" data-action="reset-scale" data-scale="10">Reset Defaults</button>
+        </div>
+        <div class="scale-grid" id="scale10Grid"></div>
+      </div>
+
+      <div class="subcard stack">
+        <strong style="font-size:14px;">Data Backup</strong>
+        <div class="row">
+          <button class="btn btn-sm btn-grad" type="button" data-action="export-json">Export JSON Backup</button>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            Import JSON Backup
+            <input type="file" id="importJsonFile" accept="application/json,.json" hidden />
+          </label>
+          <button class="btn btn-sm btn-danger" type="button" data-action="reset-all-prompt">Reset All Data</button>
+        </div>
+        <div id="resetConfirmRow" hidden class="row">
+          <span class="dim">Erase all saved data and restore defaults?</span>
+          <button class="btn btn-sm btn-danger" type="button" data-action="confirm-reset-all">Yes, Reset</button>
+          <button class="btn btn-sm" type="button" data-action="cancel-reset-all">Cancel</button>
+        </div>
+      </div>
+
+      <div class="subcard stack">
+        <strong style="font-size:14px;">PWA Offline Deploy Kit</strong>
+        <div class="dim">Optional files to upload next to <code>index.html</code> on GitHub Pages for home-screen install &amp; offline access.</div>
+        <div class="row">
+          <button class="btn btn-sm" type="button" data-action="dl-pwa" data-file="manifest.json">manifest.json</button>
+          <button class="btn btn-sm" type="button" data-action="dl-pwa" data-file="sw.js">sw.js</button>
+          <button class="btn btn-sm" type="button" data-action="dl-pwa" data-file="DEPLOY-GITHUB-PAGES.md">DEPLOY-GITHUB-PAGES.md</button>
+        </div>
+      </div>
+
+      <div class="subcard between">
+        <span class="dim">Built for <a class="reddit-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer">r/jnu</a> · <a class="reddit-link" href="https://www.reddit.com/user/Due-Jellyfish848/" target="_blank" rel="noopener noreferrer">u/Due-Jellyfish848</a></span>
+        <div class="row">
+          <a class="reddit-pill-link" href="https://www.reddit.com/r/jnu/" target="_blank" rel="noopener noreferrer">Open r/jnu ↗</a>
+          <a class="reddit-pill-link" href="https://www.reddit.com/user/Due-Jellyfish848/" target="_blank" rel="noopener noreferrer">Profile ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================= SAFE UNREGISTER STALE SW (HTTP/HTTPS ONLY) ================= */
+      try {
+        if ((window.location.protocol === 'https:' || window.location.protocol === 'http:') &&
+            navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) { try { r.unregister(); } catch (_) {} });
+          }).catch(function () {});
+        }
+      } catch (_) {}
+
+      /* ================= GLOBAL CONSTANTS ================= */
+      var STORE_KEY = 'jnu_lab_v5';
+      var MIGRATE_KEYS = ['jnu_lab_v8', 'jnu_lab_v7', 'jnu_lab_v6', 'jnu_grade_lab_v4', 'jnu_grade_lab_v3'];
+      var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var NON_GPA = ['S', 'U', 'I', 'W', 'Audit'];
+      var DEFAULT_SCALES = {
+        9:  { 'A+': 9, 'A': 8, 'A-': 7, 'B+': 6, 'B': 5, 'B-': 4, 'C+': 3, 'C': 2, 'C-': 1, 'F': 0 },
+        10: { 'O/A+': 10, 'A': 9, 'A-': 8, 'B+': 7, 'B': 6, 'B-': 5, 'C': 4, 'D': 3, 'F': 0 }
+      };
+      var DIST_COLORS = {
+        'O/A+': '#10B981', 'A+': '#10B981', 'A': '#06B6D4', 'A-': '#38BDF8',
+        'B+': '#6366F1', 'B': '#8B5CF6', 'B-': '#A855F7',
+        'C+': '#F59E0B', 'C': '#F97316', 'C-': '#FB7185', 'D': '#F59E0B', 'F': '#EF4444'
+      };
+      var BUILTIN_QUOTES = [
+        { id: 'q1',  text: 'Small daily progress beats last-night panic.', mood: 'Exam Focus', by: 'Campus Reminder' },
+        { id: 'q2',  text: 'It always seems impossible until it is done.', mood: 'Comeback', by: 'Nelson Mandela' },
+        { id: 'q3',  text: 'Start with 25 focused minutes. Momentum follows.', mood: 'Exam Focus', by: 'Campus Reminder' },
+        { id: 'q4',  text: 'Well begun is half done.', mood: 'Exam Focus', by: 'Aristotle' },
+        { id: 'q5',  text: 'One slow week does not define your entire semester.', mood: 'Burnout', by: 'Campus Reminder' },
+        { id: 'q6',  text: 'Do what you can, with what you have, where you are.', mood: 'Calm', by: 'Theodore Roosevelt' },
+        { id: 'q7',  text: 'Drink water, stretch your shoulders, and breathe.', mood: 'Calm', by: 'Campus Reminder' },
+        { id: 'q8',  text: 'Rest is part of preparation, not a betrayal of it.', mood: 'Burnout', by: 'Campus Reminder' },
+        { id: 'q9',  text: 'Clarity comes from revision, not from unread PDFs.', mood: 'Exam Focus', by: 'Campus Reminder' },
+        { id: 'q10', text: 'You do not need a perfect GPA to build a strong future.', mood: 'Calm', by: 'Campus Reminder' },
+        { id: 'q11', text: 'A missed class is just a number you can plan around.', mood: 'Calm', by: 'Campus Reminder' },
+        { id: 'q12', text: 'Read the question twice before writing your first line.', mood: 'Exam Focus', by: 'Campus Reminder' },
+        { id: 'q13', text: 'Clean notes today save three hours next week.', mood: 'Exam Focus', by: 'Campus Reminder' },
+        { id: 'q14', text: 'Result day is one snapshot, not your whole story.', mood: 'Comeback', by: 'Campus Reminder' },
+        { id: 'q15', text: 'Stay on your own timeline. Compare less, build more.', mood: 'Calm', by: 'Campus Reminder' },
+        { id: 'q16', text: 'Break heavy readings into 10-page checkpoints.', mood: 'Exam Focus', by: 'Campus Reminder' },
+        { id: 'q17', text: 'Done beats stuck on perfection every single time.', mood: 'Burnout', by: 'Campus Reminder' },
+        { id: 'q18', text: 'Action is the foundational key to all success.', mood: 'Comeback', by: 'Pablo Picasso' },
+        { id: 'q19', text: 'Your effort compounds quietly before scores show it.', mood: 'Comeback', by: 'Campus Reminder' },
+        { id: 'q20', text: 'Step outside for ten minutes when your brain hits a wall.', mood: 'Burnout', by: 'Campus Reminder' },
+        { id: 'q21', text: 'Progress in silence still counts as progress.', mood: 'Calm', by: 'Campus Reminder' },
+        { id: 'q22', text: 'Exams wrapped — enjoy the breath before next semester.', mood: 'Calm', by: 'Campus Reminder' }
+      ];
+
+      /* ================= TINY DOM & SAFE HELPERS ================= */
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      function uid(p) { return (p || 'id') + '_' + Math.random().toString(36).slice(2, 9); }
+      function round2(n) { return Number.isFinite(n) ? (Math.round(n * 100) / 100).toFixed(2) : '0.00'; }
+      function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+      var memFallback = {};
+      var safeStore = {
+        get: function (k) {
+          try { return window.localStorage.getItem(k); } catch (_) { return Object.prototype.hasOwnProperty.call(memFallback, k) ? memFallback[k] : null; }
+        },
+        set: function (k, v) {
+          try { window.localStorage.setItem(k, v); } catch (_) { memFallback[k] = String(v); }
+        },
+        remove: function (k) {
+          try { window.localStorage.removeItem(k); } catch (_) { delete memFallback[k]; }
+        }
+      };
+
+      /* ================= ERROR BANNER & TOAST ================= */
+      function showErrorBanner(msg) {
+        var b = $('errorBanner');
+        var m = $('errorBannerMsg');
+        if (m) m.textContent = 'JNU Lab: ' + String(msg || 'Unexpected error');
+        if (b) b.hidden = false;
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        var t = $('toast');
+        if (!t) return;
+        t.textContent = String(msg || '');
+        t.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.hidden = true; }, 2400);
+      }
+
+      window.onerror = function (msg) { showErrorBanner(msg); };
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e && e.reason;
+        showErrorBanner(r && r.message ? r.message : String(r || 'Promise rejected'));
+      });
+
+      /* ================= DEFAULT STATE & SANITIZER ================= */
+      function makeDefaultCourses() {
+        return [
+          { id: uid('c'), name: 'POL201 Indian Politics', credits: 4, grade: 'A+', type: 'Core', repeatOf: '' },
+          { id: uid('c'), name: 'ECO202 Development Eco', credits: 4, grade: 'A', type: 'Core', repeatOf: '' },
+          { id: uid('c'), name: 'IR203 World Affairs', credits: 4, grade: 'A-', type: 'Core', repeatOf: '' },
+          { id: uid('c'), name: 'LIB204 Research Methods', credits: 4, grade: 'B+', type: 'Core', repeatOf: '' },
+          { id: uid('c'), name: 'SOC205 Indian Society', credits: 4, grade: 'A', type: 'Core', repeatOf: '' }
+        ];
+      }
+
+      function makeDemoState() {
+        var s1 = uid('sub'), s2 = uid('sub'), s3 = uid('sub');
+        return {
+          theme: 'dark',
+          vibe: 'aurora',
+          activeTab: 'grades',
+          bannerHidden: false,
+          bannerIdx: 0,
+          countF: true,
+          countBothRepeats: false,
+          activeProfileId: 'prof_default',
+          profiles: [{
+            id: 'prof_default',
+            name: 'Current Transcript',
+            scale: 9,
+            customScales: clone(DEFAULT_SCALES),
+            activeSemIdx: 0,
+            fgpaMode: 'sync',
+            manualSemesters: [{ id: uid('ms'), name: 'Sem 1', sgpa: 7.6, credits: 20 }],
+            goalTarget: 8.0,
+            goalRemSems: 2,
+            goalCrPerSem: 16,
+            convPreset: 'jnu',
+            convMult: 10,
+            convOff: 0,
+            semesters: [{
+              id: uid('sem'),
+              name: 'Sem 1',
+              courses: makeDefaultCourses()
+            }]
+          }],
+          attendance: {
+            globalTarget: 75,
+            leaveAsPresent: false,
+            ttDay: 'Mon',
+            subjects: [
+              { id: s1, name: 'POL201 Indian Politics', target: null, baseAtt: 14, baseTot: 18 },
+              { id: s2, name: 'ECO202 Development Eco', target: null, baseAtt: 10, baseTot: 16 },
+              { id: s3, name: 'IR203 World Affairs', target: 80, baseAtt: 12, baseTot: 14 }
+            ],
+            timetable: [
+              { id: uid('sl'), day: 'Mon', subId: s1, time: '09:00 AM' },
+              { id: uid('sl'), day: 'Mon', subId: s2, time: '11:00 AM' },
+              { id: uid('sl'), day: 'Tue', subId: s3, time: '10:00 AM' }
+            ],
+            logs: []
+          },
+          quotes: {
+            mood: 'All',
+            favorites: ['q1'],
+            custom: []
+          }
+        };
+      }
+
+      function sanitizeState(raw) {
+        var def = makeDemoState();
+        if (!raw || typeof raw !== 'object') return def;
+        var s = clone(raw);
+        s.theme = s.theme === 'light' ? 'light' : 'dark';
+        s.vibe = (s.vibe === 'mint' || s.vibe === 'sunset') ? s.vibe : 'aurora';
+        s.activeTab = ['grades', 'attendance', 'overall', 'quotes'].indexOf(s.activeTab) !== -1 ? s.activeTab : 'grades';
+        s.bannerHidden = !!s.bannerHidden;
+        s.bannerIdx = Number.isFinite(Number(s.bannerIdx)) ? Math.max(0, Number(s.bannerIdx)) : 0;
+        s.countF = s.countF !== false;
+        s.countBothRepeats = !!s.countBothRepeats;
+
+        if (!Array.isArray(s.profiles) || s.profiles.length === 0) {
+          s.profiles = def.profiles;
+        }
+        s.profiles = s.profiles.map(function (p, pi) {
+          if (!p || typeof p !== 'object') return def.profiles[0];
+          p.id = p.id || uid('prof');
+          p.name = p.name || ('Profile ' + (pi + 1));
+          p.scale = p.scale === 10 ? 10 : 9;
+          p.customScales = (p.customScales && typeof p.customScales === 'object') ? p.customScales : clone(DEFAULT_SCALES);
+          if (!p.customScales[9]) p.customScales[9] = clone(DEFAULT_SCALES[9]);
+          if (!p.customScales[10]) p.customScales[10] = clone(DEFAULT_SCALES[10]);
+          if (!Array.isArray(p.semesters) || p.semesters.length === 0) {
+            p.semesters = [{ id: uid('sem'), name: 'Sem 1', courses: makeDefaultCourses() }];
+          }
+          p.semesters.forEach(function (sem, si) {
+            sem.id = sem.id || uid('sem');
+            sem.name = sem.name || ('Sem ' + (si + 1));
+            if (!Array.isArray(sem.courses)) sem.courses = [];
+            sem.courses.forEach(function (c, ci) {
+              c.id = c.id || uid('c');
+              c.name = typeof c.name === 'string' ? c.name : ('Course ' + (ci + 1));
+              c.credits = Number.isFinite(Number(c.credits)) ? Math.max(0, Number(c.credits)) : 4;
+              c.grade = typeof c.grade === 'string' && c.grade ? c.grade : 'A';
+              c.type = ['Core', 'Optional', 'Tool/Qualifying', 'Audit'].indexOf(c.type) !== -1 ? c.type : 'Core';
+              c.repeatOf = typeof c.repeatOf === 'string' ? c.repeatOf : '';
+            });
+          });
+          p.activeSemIdx = Math.max(0, Math.min(p.semesters.length - 1, Number(p.activeSemIdx) || 0));
+          p.fgpaMode = p.fgpaMode === 'manual' ? 'manual' : 'sync';
+          if (!Array.isArray(p.manualSemesters)) p.manualSemesters = [];
+          p.goalTarget = Number.isFinite(Number(p.goalTarget)) ? Number(p.goalTarget) : 8.0;
+          p.goalRemSems = Math.max(1, Number(p.goalRemSems) || 2);
+          p.goalCrPerSem = Math.max(1, Number(p.goalCrPerSem) || 16);
+          p.convPreset = ['jnu', 'linear', 'custom'].indexOf(p.convPreset) !== -1 ? p.convPreset : 'jnu';
+          p.convMult = Number.isFinite(Number(p.convMult)) ? Number(p.convMult) : 10;
+          p.convOff = Number.isFinite(Number(p.convOff)) ? Number(p.convOff) : 0;
+          return p;
+        });
+
+        var hasActive = s.profiles.some(function (p) { return p.id === s.activeProfileId; });
+        if (!hasActive) s.activeProfileId = s.profiles[0].id;
+
+        if (!s.attendance || typeof s.attendance !== 'object') s.attendance = def.attendance;
+        s.attendance.globalTarget = Math.max(1, Math.min(100, Number(s.attendance.globalTarget) || 75));
+        s.attendance.leaveAsPresent = !!s.attendance.leaveAsPresent;
+        s.attendance.ttDay = DAYS.indexOf(s.attendance.ttDay) !== -1 ? s.attendance.ttDay : 'Mon';
+        if (!Array.isArray(s.attendance.subjects)) s.attendance.subjects = def.attendance.subjects;
+        if (!Array.isArray(s.attendance.timetable)) s.attendance.timetable = [];
+        if (!Array.isArray(s.attendance.logs)) s.attendance.logs = [];
+
+        if (!s.quotes || typeof s.quotes !== 'object') s.quotes = def.quotes;
+        if (!Array.isArray(s.quotes.favorites)) s.quotes.favorites = [];
+        if (!Array.isArray(s.quotes.custom)) s.quotes.custom = [];
+        if (!s.quotes.mood) s.quotes.mood = 'All';
+
+        return s;
+      }
+
+      function loadState() {
+        var raw = safeStore.get(STORE_KEY);
+        if (raw) {
+          try { return sanitizeState(JSON.parse(raw)); } catch (_) {}
+        }
+        for (var i = 0; i < MIGRATE_KEYS.length; i++) {
+          var old = safeStore.get(MIGRATE_KEYS[i]);
+          if (!old) continue;
+          try {
+            var parsed = JSON.parse(old);
+            if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+              return sanitizeState(parsed);
+            }
+          } catch (_) {}
+        }
+        return makeDemoState();
+      }
+
+      var state = loadState();
+      var expandedCourses = {};
+      var parsedPasteRows = [];
+      var attWhatIf = {};
+      var expandedAtt = {};
+      var pendingShareData = null;
+      var cachedPngBlob = null;
+      var cachedPngFile = null;
+      var cachedPngDataUrl = '';
+
+      function saveState() {
+        try { safeStore.set(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
+
+      function getProfile() {
+        var p = state.profiles.find(function (x) { return x.id === state.activeProfileId; });
+        if (!p) { p = state.profiles[0]; state.activeProfileId = p.id; }
+        return p;
+      }
+
+      function getScaleMap(prof, scOverride) {
+        var sc = scOverride || (prof.scale === 10 ? 10 : 9);
+        if (!prof.customScales[sc]) prof.customScales[sc] = clone(DEFAULT_SCALES[sc]);
+        return prof.customScales[sc];
+      }
+
+      function getAllQuotes() {
+        return (state.quotes.custom || []).concat(BUILTIN_QUOTES);
+      }
+
+      /* ================= CONVERSION MATH ================= */
+      function gpaToPct(gpa, prof) {
+        var g = Math.max(0, Math.min(prof.scale, Number(gpa) || 0));
+        if (g === 0) return 0;
+        var res = 0;
+        if (prof.convPreset === 'linear') res = (g / prof.scale) * 100;
+        else if (prof.convPreset === 'custom') res = g * Number(prof.convMult || 10) + Number(prof.convOff || 0);
+        else res = g * 10;
+        return Math.max(0, Math.min(100, res));
+      }
+
+      function pctToGpa(pct, prof) {
+        var p = Math.max(0, Math.min(100, Number(pct) || 0));
+        var g = 0;
+        if (prof.convPreset === 'linear') g = (p / 100) * prof.scale;
+        else if (prof.convPreset === 'custom') g = (p - Number(prof.convOff || 0)) / (Number(prof.convMult) || 10);
+        else g = p / 10;
+        return Math.max(0, Math.min(prof.scale, g));
+      }
+
+      function to4Scale(gpa, scale) {
+        return Math.max(0, Math.min(4, ((Number(gpa) || 0) / (scale || 9)) * 4));
+      }
+
+      /* ================= THEME & MODALS ================= */
+      function applyTheme() {
+        var t = state.theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.setAttribute('data-vibe', state.vibe || 'aurora');
+        var meta = $('themeColorMeta');
+        if (meta) meta.setAttribute('content', t === 'dark' ? '#000000' : '#F5F4F0');
+        var tb = $('themeToggleBtn');
+        if (tb) tb.textContent = t === 'dark' ? 'Light' : 'Dark';
+        var mtb = $('modalThemeBtn');
+        if (mtb) mtb.textContent = t === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        document.querySelectorAll('[data-action="set-vibe"]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-vibe') === (state.vibe || 'aurora'));
+        });
+      }
+
+      function closeAllModals() {
+        document.querySelectorAll('.modal-backdrop').forEach(function (el) {
+          el.classList.remove('is-open');
+          el.hidden = true;
+        });
+      }
+
+      function openModal(id) {
+        closeAllModals();
+        var el = $(id);
+        if (!el) return;
+        if (id === 'settingsModal') renderSettingsModal();
+        if (id === 'pngModal') openPngModal();
+        el.hidden = false;
+        el.classList.add('is-open');
+      }
+
+      /* ================= TAB SWITCHING ================= */
+      function switchTab(tabId) {
+        var valid = ['grades', 'attendance', 'overall', 'quotes'];
+        var target = valid.indexOf(tabId) !== -1 ? tabId : 'grades';
+        state.activeTab = target;
+        document.documentElement.setAttribute('data-tab', target);
+
+        valid.forEach(function (t) {
+          var sec = $('tab-' + t);
+          if (sec) sec.hidden = (t !== target);
+        });
+        document.querySelectorAll('.dock-btn').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-tab') === target);
+        });
+        var mini = $('miniSgpaBar');
+        if (mini) mini.hidden = (target !== 'grades');
+
+        saveState();
+        if (target === 'grades') renderGradesTab();
+        else if (target === 'attendance') renderAttendance();
+        else if (target === 'overall') renderOverall();
+        else if (target === 'quotes') renderQuotes();
+      }
+      window.switchTab = switchTab;
+
+      /* ================= GRADE MATH ================= */
+      function getSupersededMap(prof) {
+        var m = {};
+        if (state.countBothRepeats) return m;
+        prof.semesters.forEach(function (sem) {
+          sem.courses.forEach(function (c) {
+            if (c.repeatOf) m[c.repeatOf] = true;
+          });
+        });
+        return m;
+      }
+
+      function isCourseExcluded(c) {
+        if (!c) return true;
+        if (NON_GPA.indexOf(c.grade) !== -1) return true;
+        if (c.type === 'Audit' || c.type === 'Tool/Qualifying') return true;
+        if (c.grade === 'F' && !state.countF) return true;
+        return false;
+      }
+
+      function calcSemStats(sem, prof) {
+        var map = getScaleMap(prof);
+        var gpaCr = 0, pts = 0, totalCr = 0, hasF = false, counts = {};
+        sem.courses.forEach(function (c) {
+          var cr = Math.max(0, Number(c.credits) || 0);
+          totalCr += cr;
+          if (c.grade === 'F') hasF = true;
+          if (isCourseExcluded(c)) return;
+          var val = Object.prototype.hasOwnProperty.call(map, c.grade) ? Number(map[c.grade]) : 0;
+          gpaCr += cr;
+          pts += cr * val;
+          counts[c.grade] = (counts[c.grade] || 0) + cr;
+        });
+        return { sgpa: gpaCr > 0 ? pts / gpaCr : 0, gpaCr: gpaCr, pts: pts, totalCr: totalCr, hasF: hasF, counts: counts };
+      }
+
+      function calcOverallStats(prof) {
+        var map = getScaleMap(prof);
+        var sup = getSupersededMap(prof);
+        var gpaCr = 0, pts = 0, supCr = 0;
+        prof.semesters.forEach(function (sem) {
+          sem.courses.forEach(function (c) {
+            var cr = Math.max(0, Number(c.credits) || 0);
+            if (sup[c.id]) { supCr += cr; return; }
+            if (isCourseExcluded(c)) return;
+            var val = Object.prototype.hasOwnProperty.call(map, c.grade) ? Number(map[c.grade]) : 0;
+            gpaCr += cr;
+            pts += cr * val;
+          });
+        });
+        return { fgpa: gpaCr > 0 ? pts / gpaCr : 0, gpaCr: gpaCr, pts: pts, supCr: supCr };
+      }
+
+      /* ================= RENDER FUNCTIONS ================= */
+      function renderDailyBoost() {
+        var banner = $('quoteBanner');
+        var showBtn = $('showBannerBtn');
+        var list = getAllQuotes();
+        var q = list[(state.bannerIdx || 0) % list.length];
+        if (banner) banner.hidden = !!state.bannerHidden;
+        if (showBtn) showBtn.hidden = !state.bannerHidden;
+        var qt = $('bannerQuoteText');
+        if (qt && q) qt.innerHTML = '<strong>Daily Boost</strong> ' + esc(q.text);
+      }
+
+      function renderProfiles() {
+        var prof = getProfile();
+        var sel = $('profileSelect');
+        if (!sel) return;
+        sel.innerHTML = state.profiles.map(function (p) {
+          return '<option value="' + esc(p.id) + '"' + (p.id === prof.id ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+        }).join('');
+      }
+
+      function renderScaleButtons() {
+        var prof = getProfile();
+        var b9 = $('scale9Btn'), b10 = $('scale10Btn');
+        if (b9) b9.classList.toggle('active', prof.scale === 9);
+        if (b10) b10.classList.toggle('active', prof.scale === 10);
+      }
+
+      function renderSemPills() {
+        var prof = getProfile();
+        var wrap = $('semPillsWrap');
+        if (!wrap) return;
+        var html = prof.semesters.map(function (s, idx) {
+          return '<button class="chip' + (idx === prof.activeSemIdx ? ' active' : '') + '" type="button" data-action="select-sem" data-sem-idx="' + idx + '">' + esc(s.name) + '</button>';
+        }).join('');
+        html += '<button class="btn btn-sm" type="button" data-action="add-sem">+ Sem</button>';
+        if (prof.semesters.length > 1) {
+          html += '<button class="btn btn-sm btn-danger" type="button" data-action="del-sem">Delete Sem</button>';
+        }
+        wrap.innerHTML = html;
+      }
+
+      /* Surgical updater — NEVER rebuilds courseList.innerHTML */
+      function updateSgpaDisplay() {
+        var prof = getProfile();
+        var sem = prof.semesters[prof.activeSemIdx];
+        var st = calcSemStats(sem, prof);
+        var deg = Math.max(0, Math.min(360, (st.sgpa / prof.scale) * 360));
+        $('sgpaGauge').style.background = 'conic-gradient(var(--acc1) 0deg, var(--acc2) ' + deg.toFixed(1) + 'deg, var(--border) ' + deg.toFixed(1) + 'deg)';
+        $('sgpaVal').textContent = round2(st.sgpa);
+        $('sgpaScaleLbl').textContent = 'SGPA / ' + prof.scale;
+        $('activeSemHeading').textContent = sem.name;
+        $('sgpaSubNote').textContent = prof.scale + '-Point Scale · Non-GPA excluded' + (state.countF ? '' : ' · F excluded');
+        $('statCr').textContent = st.gpaCr;
+        $('statPts').textContent = Number.isInteger(st.pts) ? st.pts : st.pts.toFixed(1);
+        $('statPct').textContent = gpaToPct(st.sgpa, prof).toFixed(1) + '%';
+        $('stat4').textContent = round2(to4Scale(st.sgpa, prof.scale));
+        $('miniSgpaVal').textContent = round2(st.sgpa);
+        $('miniSgpaCr').textContent = st.gpaCr;
+
+        var g = [];
+        if (st.hasF) g.push('<span class="badge badge-bad">Backlog (F)</span>');
+        if (st.totalCr > 0 && st.totalCr < 8) g.push('<span class="badge badge-warn">Low credits (&lt;8)</span>');
+        if (st.totalCr > 28) g.push('<span class="badge badge-warn">High credits (&gt;28)</span>');
+        $('sgpaGuardrails').innerHTML = g.join('');
+
+        var keys = Object.keys(st.counts);
+        $('distBar').innerHTML = (st.gpaCr <= 0 || !keys.length) ? '' : keys.map(function (k) {
+          return '<div class="dist-seg" style="width:' + ((st.counts[k] / st.gpaCr) * 100).toFixed(1) + '%; background:' + (DIST_COLORS[k] || '#64748B') + ';"></div>';
+        }).join('');
+      }
+
+      function renderCourses() {
+        var prof = getProfile();
+        var sem = prof.semesters[prof.activeSemIdx];
+        var map = getScaleMap(prof);
+        var allGrades = Object.keys(map).concat(NON_GPA);
+        var sup = getSupersededMap(prof);
+
+        var earlier = [];
+        for (var i = 0; i < prof.activeSemIdx; i++) {
+          prof.semesters[i].courses.forEach(function (ec) {
+            earlier.push({ id: ec.id, label: prof.semesters[i].name + ' · ' + ec.name + ' (' + ec.grade + ')' });
+          });
+        }
+
+        var cl = $('courseList');
+        if (!sem.courses.length) {
+          cl.innerHTML = '<div class="subcard muted" style="text-align:center;">No courses yet. Tap <strong>+ Add Course</strong> or <strong>Paste Result Text</strong>.</div>';
+          return;
+        }
+
+        cl.innerHTML = sem.courses.map(function (c) {
+          var isExp = !!expandedCourses[c.id];
+          var isSup = !!sup[c.id];
+          var gOpts = allGrades.map(function (g) {
+            return '<option value="' + esc(g) + '"' + (c.grade === g ? ' selected' : '') + '>' + esc(g) + '</option>';
+          }).join('');
+          var tOpts = ['Core', 'Optional', 'Tool/Qualifying', 'Audit'].map(function (tp) {
+            return '<option value="' + esc(tp) + '"' + (c.type === tp ? ' selected' : '') + '>' + esc(tp) + '</option>';
+          }).join('');
+          var rOpts = '<option value="">None (First attempt)</option>' + earlier.map(function (ec) {
+            return '<option value="' + esc(ec.id) + '"' + (c.repeatOf === ec.id ? ' selected' : '') + '>' + esc(ec.label) + '</option>';
+          }).join('');
+          var metaTxt = isSup
+            ? '<span style="color:#FBBF24;">Superseded by repeat (excluded from FGPA)</span>'
+            : esc(c.type || 'Core') + ((c.type === 'Audit' || c.type === 'Tool/Qualifying') ? ' · Excluded from GPA' : '');
+
+          return '<div class="course-card" data-cid="' + esc(c.id) + '">' +
+            '<div class="course-grid">' +
+              '<div class="col-name">' +
+                '<label class="micro-label">Course Name</label>' +
+                '<input class="input" type="text" data-cfield="name" value="' + esc(c.name) + '" placeholder="Course name" />' +
+                '<div class="dim" data-cmeta="' + esc(c.id) + '" style="margin-top:3px;">' + metaTxt + '</div>' +
+              '</div>' +
+              '<div>' +
+                '<label class="micro-label">Credits</label>' +
+                '<input class="input num" type="number" step="0.5" min="0" max="20" inputmode="decimal" data-cfield="credits" value="' + esc(c.credits) + '" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="micro-label">Grade</label>' +
+                '<select class="select" data-cfield="grade">' + gOpts + '</select>' +
+              '</div>' +
+              '<button class="btn btn-sm" type="button" data-action="toggle-course-more" data-cid="' + esc(c.id) + '">' + (isExp ? 'Less' : 'More') + '</button>' +
+            '</div>' +
+            (isExp ? (
+              '<div class="course-more">' +
+                '<div><label class="micro-label">Course Type</label><select class="select" data-cfield="type">' + tOpts + '</select></div>' +
+                '<div><label class="micro-label">Re-taking an old subject?</label><select class="select" data-cfield="repeatOf">' + rOpts + '</select></div>' +
+                '<div style="display:flex; justify-content:flex-end;"><button class="btn btn-sm btn-danger" type="button" data-action="del-course" data-cid="' + esc(c.id) + '">Delete Course</button></div>' +
+              '</div>'
+            ) : '') +
+          '</div>';
+        }).join('');
+      }
+
+      function renderGradesTab() {
+        renderProfiles();
+        renderScaleButtons();
+        renderSemPills();
+        updateSgpaDisplay();
+        renderCourses();
+      }
+
+      /* ================= ATTENDANCE ================= */
+      function calcAttStats(sub) {
+        var att = Number(sub.baseAtt) || 0;
+        var tot = Number(sub.baseTot) || 0;
+        var lp = !!state.attendance.leaveAsPresent;
+        (state.attendance.logs || []).forEach(function (l) {
+          if (l.subId !== sub.id) return;
+          if (l.status === 'P') { att++; tot++; }
+          else if (l.status === 'A') { tot++; }
+          else if (l.status === 'L') { tot++; if (lp) att++; }
+        });
+        var target = (sub.target != null && sub.target !== '') ? Number(sub.target) : Number(state.attendance.globalTarget || 75);
+        target = Math.max(1, Math.min(100, target));
+        var pct = tot > 0 ? (att / tot) * 100 : 100;
+        var msg = '', tone = 'ok';
+        if (tot === 0) {
+          msg = 'No classes logged yet';
+        } else if (target >= 100) {
+          msg = 'Attend all remaining classes; cannot skip';
+          tone = att < tot ? 'bad' : 'warn';
+        } else if (pct >= target) {
+          var miss = Math.max(0, Math.floor((100 * att) / target - tot));
+          msg = 'Can safely skip ' + miss + ' class' + (miss === 1 ? '' : 'es');
+          tone = miss === 0 ? 'warn' : 'ok';
+        } else {
+          var need = Math.max(0, Math.ceil((target * tot - 100 * att) / (100 - target)));
+          msg = 'Attend next ' + need + ' class' + (need === 1 ? '' : 'es') + ' to reach ' + target + '%';
+          tone = 'bad';
+        }
+        return { att: att, tot: tot, pct: pct, target: target, msg: msg, tone: tone };
+      }
+
+      function renderAttendance() {
+        var a = state.attendance;
+        $('attGlobalTarget').value = a.globalTarget;
+        $('attLeaveAsPresent').checked = !!a.leaveAsPresent;
+
+        var totAtt = 0, totAll = 0;
+        a.subjects.forEach(function (s) {
+          var st = calcAttStats(s);
+          totAtt += st.att; totAll += st.tot;
+        });
+        $('attOverallSummary').textContent = 'Overall: ' + totAtt + '/' + totAll + ' (' + (totAll > 0 ? ((totAtt / totAll) * 100).toFixed(1) : '100.0') + '%)';
+
+        var di = new Date().getDay() - 1;
+        var today = (di >= 0 && di <= 5) ? DAYS[di] : null;
+        $('todayHeading').textContent = today ? ("Today's Check-in (" + today + ")") : "Today's Check-in (Sunday)";
+        var todaySlots = today ? a.timetable.filter(function (sl) { return sl.day === today; }) : [];
+        var checkSubs = todaySlots.length
+          ? todaySlots.map(function (sl) { return { sub: a.subjects.find(function (x) { return x.id === sl.subId; }), time: sl.time || '' }; }).filter(function (x) { return !!x.sub; })
+          : a.subjects.map(function (s) { return { sub: s, time: '' }; });
+
+        $('todayCheckinList').innerHTML = checkSubs.length ? checkSubs.map(function (item) {
+          var s = item.sub;
+          var lastLog = (a.logs || []).slice().reverse().find(function (l) { return l.subId === s.id; });
+          var lastSt = lastLog ? lastLog.status : '';
+          return '<div class="checkin-item">' +
+            '<div class="checkin-name">' + esc(s.name) + (item.time ? ' <span class="dim" style="font-weight:500;">· ' + esc(item.time) + '</span>' : '') + '</div>' +
+            '<div class="checkin-btns">' +
+              '<button class="att-btn att-btn-p' + (lastSt === 'P' ? ' is-active' : '') + '" type="button" data-action="att-mark" data-sub-id="' + esc(s.id) + '" data-st="P">P</button>' +
+              '<button class="att-btn att-btn-a' + (lastSt === 'A' ? ' is-active' : '') + '" type="button" data-action="att-mark" data-sub-id="' + esc(s.id) + '" data-st="A">A</button>' +
+              '<button class="att-btn att-btn-l' + (lastSt === 'L' ? ' is-active' : '') + '" type="button" data-action="att-mark" data-sub-id="' + esc(s.id) + '" data-st="L">L</button>' +
+              '<button class="att-btn att-btn-c' + (lastSt === 'C' ? ' is-active' : '') + '" type="button" data-action="att-mark" data-sub-id="' + esc(s.id) + '" data-st="C">C</button>' +
+            '</div></div>';
+        }).join('') : '<div class="dim">Add a subject below to start tracking attendance.</div>';
+
+        /* Timetable */
+        $('ttDayPills').innerHTML = DAYS.map(function (d) {
+          return '<button class="chip' + (a.ttDay === d ? ' active' : '') + '" type="button" data-action="tt-day" data-day="' + d + '">' + d + '</button>';
+        }).join('');
+        $('ttSubSelect').innerHTML = a.subjects.map(function (s) {
+          return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+        }).join('');
+        var daySlots = a.timetable.filter(function (sl) { return sl.day === a.ttDay; });
+        $('ttSlotList').innerHTML = daySlots.length ? daySlots.map(function (sl) {
+          var s = a.subjects.find(function (x) { return x.id === sl.subId; });
+          return '<div class="between dim"><span><strong>' + esc(sl.time || 'Class') + '</strong> · ' + esc(s ? s.name : 'Removed') + '</span>' +
+            '<button class="btn btn-sm btn-danger" type="button" data-action="tt-del" data-slot-id="' + esc(sl.id) + '">Remove</button></div>';
+        }).join('') : '<div class="dim">No classes scheduled for ' + esc(a.ttDay) + '.</div>';
+
+        /* Subject Cards */
+        $('attendanceList').innerHTML = a.subjects.length ? a.subjects.map(function (sub) {
+          var st = calcAttStats(sub);
+          var bc = st.tone === 'ok' ? '#10B981' : (st.tone === 'warn' ? '#F59E0B' : '#EF4444');
+          var bcls = st.tone === 'ok' ? 'badge-ok' : (st.tone === 'warn' ? 'badge-warn' : 'badge-bad');
+          var isExp = !!expandedAtt[sub.id];
+          var wi = attWhatIf[sub.id] || 0;
+          var wiAtt = wi > 0 ? st.att + wi : st.att;
+          var wiTot = st.tot + Math.abs(wi);
+          var wiPct = wiTot > 0 ? ((wiAtt / wiTot) * 100).toFixed(1) : '100.0';
+          var logs = (a.logs || []).filter(function (l) { return l.subId === sub.id; }).slice(-5).reverse();
+
+          return '<div class="card stack" data-sub-id="' + esc(sub.id) + '">' +
+            '<div class="between">' +
+              '<div><strong>' + esc(sub.name) + '</strong>' +
+              '<div class="dim"><span class="num">' + st.att + '/' + st.tot + '</span> · Target <span class="num">' + st.target + '%</span></div></div>' +
+              '<div class="num" style="font-size:22px; font-weight:800;">' + st.pct.toFixed(1) + '%</div>' +
+            '</div>' +
+            '<div class="progress-track"><div class="progress-fill" style="width:' + Math.min(100, st.pct).toFixed(1) + '%; background:' + bc + ';"></div></div>' +
+            '<div><span class="badge ' + bcls + '">' + esc(st.msg) + '</span></div>' +
+            '<div class="checkin-row">' +
+              '<button class="btn btn-sm" type="button" data-action="att-mark" data-sub-id="' + esc(sub.id) + '" data-st="P">P</button>' +
+              '<button class="btn btn-sm" type="button" data-action="att-mark" data-sub-id="' + esc(sub.id) + '" data-st="A">A</button>' +
+              '<button class="btn btn-sm" type="button" data-action="att-mark" data-sub-id="' + esc(sub.id) + '" data-st="L">L</button>' +
+              '<button class="btn btn-sm" type="button" data-action="att-mark" data-sub-id="' + esc(sub.id) + '" data-st="C">C</button>' +
+              '<button class="btn btn-sm" type="button" data-action="att-more" data-sub-id="' + esc(sub.id) + '">' + (isExp ? 'Less' : 'More') + '</button>' +
+            '</div>' +
+            (isExp ? (
+              '<div class="subcard stack">' +
+                '<div class="grid-3">' +
+                  '<div><label class="micro-label">Custom Target %</label><input class="input num" type="number" min="1" max="100" data-sfield="target" placeholder="Global" value="' + (sub.target != null ? esc(sub.target) : '') + '" /></div>' +
+                  '<div><label class="micro-label">Prior Attended</label><input class="input num" type="number" min="0" data-sfield="baseAtt" value="' + esc(sub.baseAtt) + '" /></div>' +
+                  '<div><label class="micro-label">Prior Total</label><input class="input num" type="number" min="0" data-sfield="baseTot" value="' + esc(sub.baseTot) + '" /></div>' +
+                '</div>' +
+                '<div><label class="micro-label">If I attend/miss next ' + (wi > 0 ? '+' + wi + 'P' : (wi < 0 ? Math.abs(wi) + 'A' : '0')) + ' → ' + wiPct + '%</label>' +
+                '<input type="range" min="-10" max="10" step="1" data-wi-sub="' + esc(sub.id) + '" value="' + wi + '" /></div>' +
+                (logs.length ? '<div class="stack" style="gap:4px;"><span class="micro-label">Recent Logs</span>' + logs.map(function (l) {
+                  return '<div class="between dim"><span>' + esc(new Date(l.ts).toLocaleDateString()) + ' · ' + esc(l.status) + '</span>' +
+                    '<button class="btn btn-sm" type="button" data-action="att-del-log" data-log-id="' + esc(l.id) + '">Delete</button></div>';
+                }).join('') + '</div>' : '') +
+                '<div style="display:flex; justify-content:flex-end;"><button class="btn btn-sm btn-danger" type="button" data-action="att-del-sub" data-sub-id="' + esc(sub.id) + '">Delete Subject</button></div>' +
+              '</div>'
+            ) : '') +
+          '</div>';
+        }).join('') : '<div class="card muted" style="text-align:center;">No subjects yet. Add one above.</div>';
+      }
+
+      /* ================= OVERALL ================= */
+      function renderOverall() {
+        var prof = getProfile();
+        var sync = prof.fgpaMode !== 'manual';
+        $('fgpaSyncBtn').classList.toggle('active', sync);
+        $('fgpaManualBtn').classList.toggle('active', !sync);
+        $('fgpaManualWrap').hidden = sync;
+        $('fgpaModeNote').textContent = sync ? 'Synced from Grades.' : 'Using Manual Semesters below.';
+
+        var semSeries = [];
+        var curF = 0, curC = 0, supCr = 0;
+        if (sync) {
+          var ov = calcOverallStats(prof);
+          curF = ov.fgpa; curC = ov.gpaCr; supCr = ov.supCr;
+          semSeries = prof.semesters.map(function (s) { return { name: s.name, sgpa: calcSemStats(s, prof).sgpa }; });
+        } else {
+          var pts = 0;
+          prof.manualSemesters.forEach(function (ms) {
+            var cr = Math.max(0, Number(ms.credits) || 0);
+            var sg = Math.min(prof.scale, Math.max(0, Number(ms.sgpa) || 0));
+            curC += cr; pts += cr * sg;
+            semSeries.push({ name: ms.name, sgpa: sg });
+          });
+          curF = curC > 0 ? pts / curC : 0;
+          $('manualSemList').innerHTML = prof.manualSemesters.map(function (ms, idx) {
+            return '<div class="row" data-ms-idx="' + idx + '">' +
+              '<input class="input" type="text" data-msf="name" value="' + esc(ms.name) + '" style="flex:1; min-width:110px;" />' +
+              '<input class="input num" type="number" step="0.01" min="0" max="' + prof.scale + '" data-msf="sgpa" value="' + esc(ms.sgpa) + '" style="width:94px;" />' +
+              '<input class="input num" type="number" step="0.5" min="0" data-msf="credits" value="' + esc(ms.credits) + '" style="width:94px;" />' +
+              '<button class="btn btn-sm btn-danger" type="button" data-action="del-manual-sem" data-ms-idx="' + idx + '">Del</button></div>';
+          }).join('');
+        }
+
+        $('fgpaVal').textContent = round2(curF);
+        $('fgpaCr').textContent = curC;
+        $('fgpaPct').textContent = gpaToPct(curF, prof).toFixed(1) + '%';
+        $('fgpa4').textContent = round2(to4Scale(curF, prof.scale));
+        $('supersededNote').textContent = supCr > 0 ? (supCr + ' superseded repeated credit(s) excluded from FGPA.') : '';
+
+        /* Smooth Cubic-Bezier SVG Trajectory Chart */
+        var W = 600, H = 180, pL = 36, pR = 24, pT = 24, pB = 30, iW = W - pL - pR, iH = H - pT - pB;
+        var ptsArr = semSeries.map(function (d, i) {
+          var x = semSeries.length <= 1 ? pL + iW / 2 : pL + (i / (semSeries.length - 1)) * iW;
+          var y = pT + iH - (Math.max(0, Math.min(prof.scale, d.sgpa)) / prof.scale) * iH;
+          return { x: x, y: y, name: d.name, sgpa: d.sgpa };
+        });
+        var lineD = '', areaD = '';
+        if (ptsArr.length > 0) {
+          lineD = 'M ' + ptsArr[0].x.toFixed(1) + ' ' + ptsArr[0].y.toFixed(1);
+          for (var k = 1; k < ptsArr.length; k++) {
+            var p0 = ptsArr[k - 1], p1 = ptsArr[k];
+            var cx = ((p0.x + p1.x) / 2).toFixed(1);
+            lineD += ' C ' + cx + ' ' + p0.y.toFixed(1) + ', ' + cx + ' ' + p1.y.toFixed(1) + ', ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1);
+          }
+          areaD = lineD + ' L ' + ptsArr[ptsArr.length - 1].x.toFixed(1) + ' ' + (H - pB) + ' L ' + ptsArr[0].x.toFixed(1) + ' ' + (H - pB) + ' Z';
+        }
+        var dots = ptsArr.map(function (p) {
+          return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="5" fill="#EC4899" stroke="#000" stroke-width="2" />' +
+            '<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 10).toFixed(1) + '" fill="currentColor" font-size="11" font-weight="700" text-anchor="middle">' + round2(p.sgpa) + '</text>' +
+            '<text x="' + p.x.toFixed(1) + '" y="' + (H - 8) + '" fill="#9CA3AF" font-size="11" text-anchor="middle">' + esc(p.name) + '</text>';
+        }).join('');
+        $('trajectoryChartWrap').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%; height:auto; display:block;">' +
+          '<defs><linearGradient id="ovGradV8" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.45"/><stop offset="100%" stop-color="#EC4899" stop-opacity="0.02"/></linearGradient></defs>' +
+          '<line x1="' + pL + '" y1="' + pT + '" x2="' + (W - pR) + '" y2="' + pT + '" stroke="#2E364D" stroke-dasharray="3 3" />' +
+          '<line x1="' + pL + '" y1="' + (pT + iH / 2) + '" x2="' + (W - pR) + '" y2="' + (pT + iH / 2) + '" stroke="#2E364D" stroke-dasharray="3 3" />' +
+          '<line x1="' + pL + '" y1="' + (H - pB) + '" x2="' + (W - pR) + '" y2="' + (H - pB) + '" stroke="#2E364D" />' +
+          '<text x="8" y="' + (pT + 4) + '" fill="#9CA3AF" font-size="10">' + prof.scale + '</text>' +
+          '<text x="12" y="' + (H - pB + 4) + '" fill="#9CA3AF" font-size="10">0</text>' +
+          (areaD ? '<path d="' + areaD + '" fill="url(#ovGradV8)" />' : '') +
+          (lineD ? '<path d="' + lineD + '" fill="none" stroke="#8B5CF6" stroke-width="3" stroke-linecap="round" />' : '') +
+          dots + '</svg>';
+
+        /* Target Planner */
+        var target = Number(prof.goalTarget != null ? prof.goalTarget : 8);
+        var remSems = Math.max(1, Number(prof.goalRemSems) || 2);
+        var crPerSem = Math.max(1, Number(prof.goalCrPerSem) || 16);
+        var rem = remSems * crPerSem;
+        if (document.activeElement !== $('goalTargetInput')) $('goalTargetInput').value = target;
+        if (document.activeElement !== $('goalRemSemsInput')) $('goalRemSemsInput').value = remSems;
+        if (document.activeElement !== $('goalCrPerSemInput')) $('goalCrPerSemInput').value = crPerSem;
+        var req = (target * (curC + rem) - curF * curC) / rem;
+        $('goalReqVal').textContent = round2(Math.max(0, req));
+        var sb = $('goalStatusBadge');
+        if (req <= 0) { sb.textContent = 'Already Achieved'; sb.className = 'badge badge-ok'; }
+        else if (req <= prof.scale) { sb.textContent = 'Reachable'; sb.className = 'badge badge-ok'; }
+        else { sb.textContent = 'Exceeds Max Scale'; sb.className = 'badge badge-bad'; }
+        $('goalSlider').max = String(prof.scale);
+        var sv = Math.min(prof.scale, Math.max(0, Number($('goalSlider').value) || curF));
+        $('goalSliderVal').textContent = round2(sv);
+        $('goalProjVal').textContent = round2((curF * curC + sv * rem) / (curC + rem));
+
+        var paths = [
+          { t: 'Steady Track', s: Math.max(0, Math.min(prof.scale, curF)), mix: 'Hold current average' },
+          { t: 'Balanced Mix', s: Math.max(0, Math.min(prof.scale, Math.max(req, curF + 0.35))), mix: 'Mix of A / A− grades' },
+          { t: 'Minimum Top Grades', s: Math.max(0, Math.min(prof.scale, prof.scale - 0.5)), mix: 'Mostly A+ / O grades' }
+        ];
+        $('goalPathsWrap').innerHTML = paths.map(function (p) {
+          var pr = (curF * curC + p.s * rem) / (curC + rem);
+          return '<div class="subcard"><div class="micro-label">' + esc(p.t) + '</div>' +
+            '<div class="num" style="font-size:18px; font-weight:800;">' + round2(p.s) + ' SGPA</div>' +
+            '<div class="dim">→ <strong class="num">' + round2(pr) + '</strong> FGPA · ' + esc(p.mix) + '</div></div>';
+        }).join('');
+
+        /* Converter */
+        $('convPresetSelect').value = prof.convPreset || 'jnu';
+        $('convCustomRow').hidden = prof.convPreset !== 'custom';
+        if (document.activeElement !== $('convMultInput')) $('convMultInput').value = prof.convMult;
+        if (document.activeElement !== $('convOffInput')) $('convOffInput').value = prof.convOff;
+        if (document.activeElement !== $('convGpaInput')) $('convGpaInput').value = round2(curF);
+        if (document.activeElement !== $('convPctInput')) $('convPctInput').value = gpaToPct(curF, prof).toFixed(1);
+        var fnTxt = prof.convPreset === 'linear'
+          ? ('Active formula: Est. % = (FGPA / ' + prof.scale + ') × 100')
+          : (prof.convPreset === 'custom'
+            ? ('Active formula: Est. % = (GPA × ' + prof.convMult + ') + ' + prof.convOff)
+            : 'Active formula: Est. % = FGPA × 10');
+        $('convFormulaNote').textContent = fnTxt;
+        $('conv4Val').textContent = round2(to4Scale(curF, prof.scale));
+      }
+
+      /* ================= QUOTES ================= */
+      function renderQuotes() {
+        renderDailyBoost();
+        var moods = ['All', 'Exam Focus', 'Burnout', 'Comeback', 'Calm', 'Favorites', 'Mine'];
+        $('quoteMoodChips').innerHTML = moods.map(function (m) {
+          return '<button class="chip' + (state.quotes.mood === m ? ' active' : '') + '" type="button" data-action="quote-mood" data-mood="' + esc(m) + '">' + esc(m) + '</button>';
+        }).join('');
+
+        var all = getAllQuotes();
+        var favs = state.quotes.favorites || [];
+        var filtered = all.filter(function (q) {
+          var m = state.quotes.mood;
+          if (m === 'All') return true;
+          if (m === 'Favorites') return favs.indexOf(q.id) !== -1;
+          if (m === 'Mine') return !!q.custom;
+          return q.mood === m;
+        });
+
+        $('quotesGrid').innerHTML = filtered.length ? filtered.map(function (q) {
+          var isFav = favs.indexOf(q.id) !== -1;
+          return '<div class="subcard stack" style="justify-content:space-between;">' +
+            '<div style="font-size:14.5px; font-weight:600;">“' + esc(q.text) + '”</div>' +
+            '<div class="between"><span class="dim">' + esc(q.mood || 'Note') + ' · ' + esc(q.by || 'Mine') + '</span>' +
+              '<div class="row">' +
+                '<button class="btn btn-sm" type="button" data-action="quote-fav" data-qid="' + esc(q.id) + '">' + (isFav ? 'Saved' : 'Save') + '</button>' +
+                '<button class="btn btn-sm" type="button" data-action="quote-boost" data-qid="' + esc(q.id) + '">Use in Daily Boost</button>' +
+                (q.custom ? '<button class="btn btn-sm btn-danger" type="button" data-action="quote-del" data-qid="' + esc(q.id) + '">Del</button>' : '') +
+              '</div></div></div>';
+        }).join('') : '<div class="subcard muted">No items in this filter yet.</div>';
+      }
+
+      /* ================= SETTINGS MODAL ================= */
+      function renderSettingsModal() {
+        applyTheme();
+        $('optCountF').checked = !!state.countF;
+        $('optCountBoth').checked = !!state.countBothRepeats;
+        var prof = getProfile();
+        [9, 10].forEach(function (sc) {
+          var map = getScaleMap(prof, sc);
+          var el = $(sc === 9 ? 'scale9Grid' : 'scale10Grid');
+          el.innerHTML = Object.keys(map).map(function (g) {
+            return '<div class="subcard" style="padding:8px;"><label class="micro-label">' + esc(g) + '</label>' +
+              '<input class="input num" type="number" step="0.5" min="0" max="12" data-scale-edit="' + sc + '" data-grade="' + esc(g) + '" value="' + esc(map[g]) + '" /></div>';
+          }).join('');
+        });
+      }
+
+      function renderAll() {
+        applyTheme();
+        renderDailyBoost();
+        switchTab(state.activeTab || 'grades');
+      }
+
+      /* ================= PNG RESULT CARD (SAFE drawRoundRect) ================= */
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        var rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+
+      function dataURLToBlob(dataUrl) {
+        try {
+          var parts = String(dataUrl || '').split(',');
+          if (parts.length < 2) return null;
+          var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
+          var bstr = atob(parts[1]);
+          var u8 = new Uint8Array(bstr.length);
+          for (var i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+          return new Blob([u8], { type: mime });
+        } catch (_) { return null; }
+      }
+
+      function wrapCanvasText(ctx, text, maxW) {
+        var words = String(text || '').split(/\s+/);
+        var lines = [], cur = '';
+        for (var i = 0; i < words.length; i++) {
+          var test = cur ? cur + ' ' + words[i] : words[i];
+          if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = words[i]; }
+          else cur = test;
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      }
+
+      function setPngStatus(msg, tone) {
+        var el = $('pngStatus');
+        if (!el) return;
+        el.textContent = String(msg || '');
+        el.style.borderColor = tone === 'ok' ? '#10B981' : (tone === 'warn' ? '#F59E0B' : (tone === 'bad' ? '#EF4444' : 'var(--border-strong)'));
+      }
+
+      function paintPngCanvas(canvas, W, H) {
+        var s = W / 1080;
+        var ctx = canvas.getContext('2d');
+        var prof = getProfile();
+        var sem = prof.semesters[prof.activeSemIdx];
+        var st = calcSemStats(sem, prof);
+        var hide = $('pngHideNames').checked;
+        var incQ = $('pngIncludeQuote').checked;
+        var isLight = state.theme === 'light';
+        var vibe = state.vibe || 'aurora';
+        var c1 = vibe === 'mint' ? '#059669' : (vibe === 'sunset' ? '#F97316' : '#10B981');
+        var c2 = vibe === 'mint' ? '#2DD4BF' : (vibe === 'sunset' ? '#EC4899' : '#06B6D4');
+
+        ctx.fillStyle = isLight ? '#F5F4F0' : '#000000';
+        ctx.fillRect(0, 0, W, H);
+        drawRoundRect(ctx, 28 * s, 28 * s, W - 56 * s, H - 56 * s, 32 * s);
+        ctx.fillStyle = isLight ? '#FFFFFF' : '#0A0C12';
+        ctx.fill();
+        var gr = ctx.createLinearGradient(0, 0, W, H);
+        gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+        ctx.lineWidth = Math.max(2, 5 * s);
+        ctx.strokeStyle = gr;
+        ctx.stroke();
+
+        ctx.fillStyle = isLight ? '#111827' : '#F3F4F6';
+        ctx.font = 'bold ' + Math.round(44 * s) + 'px -apple-system, sans-serif';
+        ctx.fillText('JNU Lab', 68 * s, 108 * s);
+        ctx.fillStyle = isLight ? '#4B5563' : '#9CA3AF';
+        ctx.font = '600 ' + Math.round(24 * s) + 'px -apple-system, sans-serif';
+        ctx.fillText(sem.name + '  ·  ' + prof.scale + '-Point Scale', 68 * s, 148 * s);
+
+        drawRoundRect(ctx, 68 * s, 184 * s, W - 136 * s, 180 * s, 24 * s);
+        ctx.fillStyle = isLight ? '#F0EFEA' : '#121724';
+        ctx.fill();
+        ctx.fillStyle = c1;
+        ctx.font = 'bold ' + Math.round(92 * s) + 'px monospace';
+        ctx.fillText(round2(st.sgpa), 100 * s, 294 * s);
+        ctx.fillStyle = isLight ? '#111827' : '#F3F4F6';
+        ctx.font = 'bold ' + Math.round(28 * s) + 'px -apple-system, sans-serif';
+        ctx.fillText('SGPA / ' + prof.scale, 390 * s, 248 * s);
+        ctx.fillStyle = isLight ? '#4B5563' : '#9CA3AF';
+        ctx.font = '600 ' + Math.round(24 * s) + 'px monospace';
+        ctx.fillText(st.gpaCr + ' Credits  ·  Est. ' + gpaToPct(st.sgpa, prof).toFixed(1) + '%', 390 * s, 290 * s);
+        ctx.fillText('Approx. 4.0 GPA: ' + round2(to4Scale(st.sgpa, prof.scale)), 390 * s, 328 * s);
+
+        var list = sem.courses || [];
+        var shown = list.slice(0, 10);
+        var y = 412 * s, rowH = 54 * s, gap = 10 * s;
+        for (var i = 0; i < shown.length; i++) {
+          var c = shown[i];
+          drawRoundRect(ctx, 68 * s, y, W - 136 * s, rowH, 12 * s);
+          ctx.fillStyle = isLight ? '#F8F7F3' : '#111521';
+          ctx.fill();
+          ctx.fillStyle = isLight ? '#111827' : '#F3F4F6';
+          ctx.font = '600 ' + Math.round(24 * s) + 'px -apple-system, sans-serif';
+          var label = hide ? ('Course ' + (i + 1)) : String(c.name || ('Course ' + (i + 1)));
+          if (label.length > 34) label = label.slice(0, 33) + '…';
+          ctx.fillText(label, 92 * s, y + 35 * s);
+          ctx.fillStyle = c2;
+          ctx.font = 'bold ' + Math.round(24 * s) + 'px monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(String(c.credits) + ' cr   ' + String(c.grade), W - 92 * s, y + 35 * s);
+          ctx.textAlign = 'left';
+          y += rowH + gap;
+        }
+        if (list.length > 10) {
+          ctx.fillStyle = '#9CA3AF';
+          ctx.font = '600 ' + Math.round(20 * s) + 'px -apple-system, sans-serif';
+          ctx.fillText('+ ' + (list.length - 10) + ' more course(s)', 92 * s, y + 24 * s);
+        }
+
+        if (incQ) {
+          var qList = getAllQuotes();
+          var q = qList[(state.bannerIdx || 0) % qList.length];
+          drawRoundRect(ctx, 68 * s, H - 230 * s, W - 136 * s, 118 * s, 18 * s);
+          ctx.fillStyle = isLight ? '#F0EFEA' : '#121724';
+          ctx.fill();
+          ctx.fillStyle = '#F59E0B';
+          ctx.font = 'italic ' + Math.round(22 * s) + 'px -apple-system, sans-serif';
+          var lines = wrapCanvasText(ctx, '“' + q.text + '”', W - 196 * s).slice(0, 2);
+          for (var li = 0; li < lines.length; li++) ctx.fillText(lines[li], 96 * s, H - 186 * s + li * 30 * s);
+          ctx.fillStyle = '#9CA3AF';
+          ctx.font = '600 ' + Math.round(18 * s) + 'px -apple-system, sans-serif';
+          ctx.fillText('— ' + (q.by || 'Campus Reminder'), 96 * s, H - 132 * s);
+        }
+
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '600 ' + Math.round(21 * s) + 'px -apple-system, sans-serif';
+        ctx.fillText('JNU Lab · r/jnu · u/Due-Jellyfish848', 68 * s, H - 64 * s);
+      }
+
+      function renderPngCard() {
+        var canvas = $('pngWorkCanvas');
+        if (!canvas) return;
+        cachedPngBlob = null; cachedPngFile = null; cachedPngDataUrl = '';
+        setPngStatus('Rendering card…');
+        var sizes = [[1080, 1350], [720, 900]];
+        for (var i = 0; i < sizes.length; i++) {
+          try {
+            canvas.width = sizes[i][0];
+            canvas.height = sizes[i][1];
+            paintPngCanvas(canvas, sizes[i][0], sizes[i][1]);
+            var url = canvas.toDataURL('image/png');
+            var fb = dataURLToBlob(url);
+            cachedPngDataUrl = url;
+            cachedPngBlob = fb;
+            var img = $('pngPreviewImg');
+            if (img) img.src = url;
+            try {
+              cachedPngFile = (typeof File === 'function' && fb) ? new File([fb], 'JNU-Lab-Result-Card.png', { type: 'image/png' }) : null;
+            } catch (_) { cachedPngFile = null; }
+            if (typeof canvas.toBlob === 'function') {
+              (function (capturedUrl) {
+                canvas.toBlob(function (blob) {
+                  if (blob) {
+                    cachedPngBlob = blob;
+                    try { cachedPngFile = typeof File === 'function' ? new File([blob], 'JNU-Lab-Result-Card.png', { type: 'image/png' }) : null; } catch (_) {}
+                  }
+                  if (capturedUrl && img) img.src = capturedUrl;
+                  setPngStatus('Preview ready. Tap Download PNG, Share, or long-press the card image above to save.', 'ok');
+                }, 'image/png');
+              })(url);
+            } else {
+              setPngStatus('Preview ready. Tap Download PNG or long-press the image above to save.', 'ok');
+            }
+            return;
+          } catch (err) {
+            if (i === sizes.length - 1) setPngStatus('Could not render PNG: ' + (err && err.message ? err.message : 'error'), 'bad');
+          }
+        }
+      }
+
+      function openPngModal() {
+        var inApp = /Reddit|FBAN|FBAV|Instagram|wv\)/i.test(navigator.userAgent || '');
+        var hint = $('pngInAppHint');
+        if (hint) hint.hidden = !inApp;
+        renderPngCard();
+      }
+
+      /* ================= FILE DOWNLOAD, CLIPBOARD & SHARE HASH ================= */
+      function triggerFileDownload(blob, filename) {
+        try {
+          if (!blob) throw new Error('Data not ready');
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          a.rel = 'noopener';
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () { try { document.body.removeChild(a); } catch (_) {} }, 1000);
+          setTimeout(function () { try { URL.revokeObjectURL(url); } catch (_) {} }, 60000);
+          return true;
+        } catch (_) {
+          showToast('Download blocked in this browser.');
+          return false;
+        }
+      }
+
+      function copyText(txt, okMsg) {
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(txt).then(function () {
+              showToast(okMsg || 'Copied!');
+            }, function () {
+              fallbackCopy(txt, okMsg);
+            });
+            return;
+          }
+        } catch (_) {}
+        fallbackCopy(txt, okMsg);
+      }
+
+      function fallbackCopy(txt, okMsg) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = txt;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(okMsg || 'Copied!');
+        } catch (_) {
+          showToast('Copy unavailable.');
+        }
+      }
+
+      function encodeShareHash() {
+        var p = getProfile();
+        var s = p.semesters[p.activeSemIdx];
+        var payload = {
+          scale: p.scale,
+          sem: s.name,
+          courses: s.courses.map(function (c) { return { cr: c.credits, g: c.grade }; })
+        };
+        var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        var base = (window.location.href || '').split('#')[0];
+        return base + '#share=' + b64;
+      }
+
+      function decodeShareHash() {
+        try {
+          var h = window.location.hash || '';
+          if (h.indexOf('#share=') !== 0) return;
+          var b64 = h.slice(7).replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          var data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+          if (data && Array.isArray(data.courses) && data.courses.length > 0) {
+            pendingShareData = data;
+            $('shareBannerMsg').textContent = 'Shared sheet found (' + (data.sem || 'Sem') + ' · ' + data.courses.length + ' courses, ' + (data.scale === 10 ? '10' : '9') + '-pt).';
+            $('shareBanner').hidden = false;
+          }
+        } catch (_) {}
+      }
+
+      function buildSummaryText() {
+        var p = getProfile(), s = p.semesters[p.activeSemIdx], st = calcSemStats(s, p);
+        var lines = ['JNU Lab — ' + s.name, 'SGPA: ' + round2(st.sgpa) + '/' + p.scale + ' | Credits: ' + st.gpaCr + ' | Est: ' + gpaToPct(st.sgpa, p).toFixed(1) + '%', ''];
+        s.courses.forEach(function (c) { lines.push('• ' + c.name + ' (' + c.credits + ' cr): ' + c.grade); });
+        lines.push('', 'Built for r/jnu · u/Due-Jellyfish848');
+        return lines.join('\n');
+      }
+
+      /* ================= GLOBAL EVENT DELEGATION ================= */
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest('[data-action]');
+        if (!el) return;
+        var act = el.getAttribute('data-action');
+        var prof = getProfile();
+        var sem = prof.semesters[prof.activeSemIdx];
+
+        if (act === 'switch-tab') { switchTab(el.getAttribute('data-tab')); }
+        else if (act === 'toggle-theme') { state.theme = state.theme === 'light' ? 'dark' : 'light'; applyTheme(); saveState(); }
+        else if (act === 'open-settings') { openModal('settingsModal'); }
+        else if (act === 'open-png') { openModal('pngModal'); }
+        else if (act === 'open-paste') { openModal('pasteModal'); }
+        else if (act === 'close-modals') { closeAllModals(); }
+        else if (act === 'scroll-gauge') { var gc = $('sgpaGaugeCard'); if (gc) gc.scrollIntoView({ behavior: 'smooth' }); }
+        else if (act === 'err-dismiss') { $('errorBanner').hidden = true; }
+        else if (act === 'err-reset') { safeStore.remove(STORE_KEY); state = makeDemoState(); saveState(); $('errorBanner').hidden = true; renderAll(); showToast('Data reset'); }
+        else if (act === 'banner-next') { state.bannerIdx = ((state.bannerIdx || 0) + 1) % getAllQuotes().length; saveState(); renderDailyBoost(); }
+        else if (act === 'banner-hide') { state.bannerHidden = true; saveState(); renderDailyBoost(); }
+        else if (act === 'banner-show') { state.bannerHidden = false; saveState(); renderDailyBoost(); }
+        else if (act === 'dismiss-share') { pendingShareData = null; $('shareBanner').hidden = true; try { history.replaceState(null, '', window.location.href.split('#')[0]); } catch (_) {} }
+        else if (act === 'load-share' && pendingShareData) {
+          var d = pendingShareData;
+          var np = {
+            id: uid('prof'), name: 'Shared (' + (d.scale === 10 ? '10-pt' : '9-pt') + ')',
+            scale: d.scale === 10 ? 10 : 9, customScales: clone(DEFAULT_SCALES), activeSemIdx: 0,
+            fgpaMode: 'sync', manualSemesters: [], goalTarget: 8, goalRemSems: 2, goalCrPerSem: 16,
+            convPreset: 'jnu', convMult: 10, convOff: 0,
+            semesters: [{
+              id: uid('sem'), name: d.sem || 'Shared Sem',
+              courses: d.courses.map(function (c, i) {
+                return { id: uid('c'), name: 'Course ' + (i + 1), credits: Number(c.cr) || 4, grade: String(c.g || 'A'), type: 'Core', repeatOf: '' };
+              })
+            }]
+          };
+          state.profiles.push(np); state.activeProfileId = np.id; pendingShareData = null;
+          $('shareBanner').hidden = true;
+          try { history.replaceState(null, '', window.location.href.split('#')[0]); } catch (_) {}
+          saveState(); renderGradesTab(); showToast('Loaded shared sheet as new profile!');
+        }
+        /* Grades actions */
+        else if (act === 'new-profile') {
+          var pnew = {
+            id: uid('prof'), name: 'Plan ' + (state.profiles.length + 1), scale: 9,
+            customScales: clone(DEFAULT_SCALES), activeSemIdx: 0, fgpaMode: 'sync', manualSemesters: [],
+            goalTarget: 8, goalRemSems: 2, goalCrPerSem: 16, convPreset: 'jnu', convMult: 10, convOff: 0,
+            semesters: [{ id: uid('sem'), name: 'Sem 1', courses: [{ id: uid('c'), name: 'Course 1', credits: 4, grade: 'A', type: 'Core', repeatOf: '' }] }]
+          };
+          state.profiles.push(pnew); state.activeProfileId = pnew.id; saveState(); renderGradesTab(); showToast('Created ' + pnew.name);
+        }
+        else if (act === 'dup-profile') {
+          var cp = clone(prof); cp.id = uid('prof'); cp.name = cp.name + ' (Copy)';
+          state.profiles.push(cp); state.activeProfileId = cp.id; saveState(); renderGradesTab(); showToast('Duplicated profile');
+        }
+        else if (act === 'del-profile') {
+          if (state.profiles.length <= 1) { showToast('Keep at least one profile.'); return; }
+          $('delProfileConfirm').hidden = false;
+        }
+        else if (act === 'cancel-del-profile') { $('delProfileConfirm').hidden = true; }
+        else if (act === 'confirm-del-profile') {
+          state.profiles = state.profiles.filter(function (x) { return x.id !== prof.id; });
+          state.activeProfileId = state.profiles[0].id; $('delProfileConfirm').hidden = true;
+          saveState(); renderGradesTab(); showToast('Profile deleted');
+        }
+        else if (act === 'set-scale') { prof.scale = Number(el.getAttribute('data-scale')) === 10 ? 10 : 9; saveState(); renderGradesTab(); }
+        else if (act === 'select-sem') { prof.activeSemIdx = Number(el.getAttribute('data-sem-idx')) || 0; saveState(); renderGradesTab(); }
+        else if (act === 'add-sem') {
+          prof.semesters.push({ id: uid('sem'), name: 'Sem ' + (prof.semesters.length + 1), courses: [] });
+          prof.activeSemIdx = prof.semesters.length - 1; saveState(); renderGradesTab();
+        }
+        else if (act === 'del-sem' && prof.semesters.length > 1) {
+          prof.semesters.splice(prof.activeSemIdx, 1); prof.activeSemIdx = Math.max(0, prof.activeSemIdx - 1);
+          saveState(); renderGradesTab();
+        }
+        else if (act === 'add-course') {
+          sem.courses.push({ id: uid('c'), name: 'Course ' + (sem.courses.length + 1), credits: 4, grade: 'A', type: 'Core', repeatOf: '' });
+          saveState(); renderCourses(); updateSgpaDisplay();
+        }
+        else if (act === 'toggle-course-more') {
+          var cid = el.getAttribute('data-cid'); expandedCourses[cid] = !expandedCourses[cid]; renderCourses();
+        }
+        else if (act === 'del-course') {
+          var dcid = el.getAttribute('data-cid'); sem.courses = sem.courses.filter(function (c) { return c.id !== dcid; });
+          saveState(); renderCourses(); updateSgpaDisplay();
+        }
+        else if (act === 'preset') {
+          var pre = el.getAttribute('data-preset');
+          if (pre === 'ma4') {
+            prof.scale = 9;
+            prof.semesters = [1, 2, 3, 4].map(function (n) {
+              return { id: uid('sem'), name: 'Sem ' + n, courses: [
+                { id: uid('c'), name: 'Core ' + n + '01', credits: 4, grade: 'A', type: 'Core', repeatOf: '' },
+                { id: uid('c'), name: 'Core ' + n + '02', credits: 4, grade: 'A-', type: 'Core', repeatOf: '' },
+                { id: uid('c'), name: 'Optional ' + n + '03', credits: 4, grade: 'A', type: 'Optional', repeatOf: '' },
+                { id: uid('c'), name: 'Optional ' + n + '04', credits: 4, grade: 'B+', type: 'Optional', repeatOf: '' }
+              ] };
+            });
+          } else if (pre === 'ba') {
+            prof.scale = 9;
+            prof.semesters = [{ id: uid('sem'), name: 'Sem 1', courses: [
+              { id: uid('c'), name: 'Major Core 1', credits: 4, grade: 'A', type: 'Core', repeatOf: '' },
+              { id: uid('c'), name: 'Major Core 2', credits: 4, grade: 'A-', type: 'Core', repeatOf: '' },
+              { id: uid('c'), name: 'Tool Course', credits: 3, grade: 'B+', type: 'Optional', repeatOf: '' },
+              { id: uid('c'), name: 'Optional Course', credits: 3, grade: 'A', type: 'Optional', repeatOf: '' }
+            ] }];
+          } else {
+            prof.scale = 10;
+            prof.semesters = [{ id: uid('sem'), name: 'Sem 1', courses: [
+              { id: uid('c'), name: 'Engg Maths', credits: 4, grade: 'O/A+', type: 'Core', repeatOf: '' },
+              { id: uid('c'), name: 'CS Fundamentals', credits: 4, grade: 'A', type: 'Core', repeatOf: '' },
+              { id: uid('c'), name: 'Physics Lab', credits: 2, grade: 'A-', type: 'Core', repeatOf: '' },
+              { id: uid('c'), name: 'Humanities', credits: 3, grade: 'B+', type: 'Optional', repeatOf: '' }
+            ] }];
+          }
+          prof.activeSemIdx = 0; saveState(); renderGradesTab(); showToast('Preset applied');
+        }
+        else if (act === 'copy-summary') { copyText(buildSummaryText(), 'Summary copied!'); }
+        else if (act === 'share-link') {
+          var link = encodeShareHash();
+          $('shareLinkInput').value = link;
+          $('shareLinkFallback').hidden = false;
+          copyText(link, 'Anonymized share link copied!');
+        }
+        else if (act === 'export-csv') {
+          var rows = ['Semester,Course,Credits,Grade,Type'];
+          prof.semesters.forEach(function (s) {
+            s.courses.forEach(function (c) {
+              rows.push('"' + s.name.replace(/"/g, '""') + '","' + c.name.replace(/"/g, '""') + '",' + c.credits + ',' + c.grade + ',' + c.type);
+            });
+          });
+          triggerFileDownload(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }), 'jnu-lab-grades.csv');
+          showToast('CSV exported');
+        }
+        /* Paste modal */
+        else if (act === 'parse-paste') {
+          var validG = Object.keys(getScaleMap(prof)).concat(NON_GPA);
+          parsedPasteRows = [];
+          ($('pasteInput').value || '').split(/\r?\n/).forEach(function (line) {
+            var l = line.trim(); if (!l) return;
+            var m = l.match(/^(.+?)[,\s]+(\d+(?:\.\d+)?)[,\s]+([A-Za-z][A-Za-z\/+-]*|Audit)$/);
+            if (m) {
+              var g = m[3].toUpperCase() === 'AUDIT' ? 'Audit' : m[3].toUpperCase();
+              if (validG.indexOf(g) === -1) g = validG[0];
+              parsedPasteRows.push({ checked: true, name: m[1].trim(), credits: Number(m[2]), grade: g });
+            }
+          });
+          if (!parsedPasteRows.length) { $('pastePreviewWrap').hidden = true; showToast('No matching lines found.'); return; }
+          $('pastePreviewList').innerHTML = parsedPasteRows.map(function (r, idx) {
+            return '<div class="subcard between"><label class="row" style="flex:1; cursor:pointer;"><input type="checkbox" data-pidx="' + idx + '" checked />' +
+              '<input class="input" type="text" data-pname="' + idx + '" value="' + esc(r.name) + '" style="flex:1; min-width:120px;" /></label>' +
+              '<span class="mono dim">' + r.credits + ' cr · ' + esc(r.grade) + '</span></div>';
+          }).join('');
+          $('pastePreviewWrap').hidden = false;
+        }
+        else if (act === 'clear-paste') { parsedPasteRows = []; $('pasteInput').value = ''; $('pastePreviewWrap').hidden = true; }
+        else if (act === 'commit-paste') {
+          var cnt = 0;
+          parsedPasteRows.forEach(function (r) {
+            if (!r.checked) return;
+            sem.courses.push({ id: uid('c'), name: r.name, credits: r.credits, grade: r.grade, type: 'Core', repeatOf: '' });
+            cnt++;
+          });
+          parsedPasteRows = []; $('pasteInput').value = ''; $('pastePreviewWrap').hidden = true;
+          closeAllModals(); saveState(); renderGradesTab(); showToast('Added ' + cnt + ' course(s)');
+        }
+        /* PNG modal */
+        else if (act === 'download-png') {
+          if (triggerFileDownload(cachedPngBlob || dataURLToBlob(cachedPngDataUrl), 'JNU-Lab-Result-Card.png')) {
+            setPngStatus('Download started! In Reddit/in-app browsers, long-press the card image above to save.', 'ok');
+          } else {
+            setPngStatus('Automatic download blocked. Long-press the card image above to save it.', 'warn');
+          }
+        }
+        else if (act === 'share-png') {
+          try {
+            if (navigator.share && cachedPngFile && navigator.canShare && navigator.canShare({ files: [cachedPngFile] })) {
+              navigator.share({ files: [cachedPngFile], title: 'JNU Lab Summary' }).catch(function () {});
+            } else {
+              setPngStatus('Direct image share unavailable here. Tap Download PNG or long-press the image above.', 'warn');
+            }
+          } catch (_) { setPngStatus('Share unavailable. Long-press the image above.', 'warn'); }
+        }
+        else if (act === 'open-png-tab') {
+          try {
+            if (!cachedPngBlob) { setPngStatus('Preview not ready yet.', 'warn'); return; }
+            var u = URL.createObjectURL(cachedPngBlob);
+            var w = window.open(u, '_blank', 'noopener');
+            setPngStatus(w ? 'Opened image in new tab.' : 'Popup blocked — long-press the preview image above.', w ? 'ok' : 'warn');
+            setTimeout(function () { try { URL.revokeObjectURL(u); } catch (_) {} }, 60000);
+          } catch (_) { setPngStatus('Could not open tab. Long-press the preview image above.', 'warn'); }
+        }
+        /* Attendance actions */
+        else if (act === 'att-mark') {
+          state.attendance.logs.push({ id: uid('log'), subId: el.getAttribute('data-sub-id'), status: el.getAttribute('data-st'), ts: Date.now() });
+          saveState(); renderAttendance(); showToast('Marked ' + el.getAttribute('data-st'));
+        }
+        else if (act === 'att-undo') {
+          if (state.attendance.logs.length) { state.attendance.logs.pop(); saveState(); renderAttendance(); showToast('Undid last log'); }
+        }
+        else if (act === 'att-more') { var sid = el.getAttribute('data-sub-id'); expandedAtt[sid] = !expandedAtt[sid]; renderAttendance(); }
+        else if (act === 'att-add-sub') {
+          var nm = ($('newSubName').value || '').trim();
+          if (!nm) { showToast('Enter subject name.'); return; }
+          var tg = $('newSubTarget').value;
+          state.attendance.subjects.push({ id: uid('sub'), name: nm, target: tg === '' ? null : Math.max(1, Math.min(100, Number(tg))), baseAtt: 0, baseTot: 0 });
+          $('newSubName').value = ''; $('newSubTarget').value = ''; saveState(); renderAttendance(); showToast('Subject added');
+        }
+        else if (act === 'att-del-sub') {
+          var dsid = el.getAttribute('data-sub-id');
+          state.attendance.subjects = state.attendance.subjects.filter(function (s) { return s.id !== dsid; });
+          state.attendance.timetable = state.attendance.timetable.filter(function (sl) { return sl.subId !== dsid; });
+          saveState(); renderAttendance();
+        }
+        else if (act === 'att-del-log') {
+          var lid = el.getAttribute('data-log-id');
+          state.attendance.logs = state.attendance.logs.filter(function (l) { return l.id !== lid; });
+          saveState(); renderAttendance();
+        }
+        else if (act === 'toggle-timetable') { $('timetablePanel').hidden = !$('timetablePanel').hidden; }
+        else if (act === 'tt-day') { state.attendance.ttDay = el.getAttribute('data-day'); saveState(); renderAttendance(); }
+        else if (act === 'tt-add') {
+          var subId = $('ttSubSelect').value; if (!subId) { showToast('Add a subject first.'); return; }
+          state.attendance.timetable.push({ id: uid('sl'), day: state.attendance.ttDay, subId: subId, time: ($('ttTimeInput').value || '').trim() || 'Class' });
+          $('ttTimeInput').value = ''; saveState(); renderAttendance();
+        }
+        else if (act === 'tt-del') {
+          var slId = el.getAttribute('data-slot-id');
+          state.attendance.timetable = state.attendance.timetable.filter(function (sl) { return sl.id !== slId; });
+          saveState(); renderAttendance();
+        }
+        /* Overall actions */
+        else if (act === 'fgpa-mode') { prof.fgpaMode = el.getAttribute('data-mode') === 'manual' ? 'manual' : 'sync'; saveState(); renderOverall(); }
+        else if (act === 'add-manual-sem') {
+          prof.manualSemesters.push({ id: uid('ms'), name: 'Sem ' + (prof.manualSemesters.length + 1), sgpa: 7.5, credits: 20 });
+          saveState(); renderOverall();
+        }
+        else if (act === 'del-manual-sem') {
+          prof.manualSemesters.splice(Number(el.getAttribute('data-ms-idx')), 1); saveState(); renderOverall();
+        }
+        /* Quotes actions */
+        else if (act === 'quote-mood') { state.quotes.mood = el.getAttribute('data-mood'); saveState(); renderQuotes(); }
+        else if (act === 'quote-fav') {
+          var qid = el.getAttribute('data-qid'), fi = state.quotes.favorites.indexOf(qid);
+          if (fi === -1) state.quotes.favorites.push(qid); else state.quotes.favorites.splice(fi, 1);
+          saveState(); renderQuotes();
+        }
+        else if (act === 'quote-boost') {
+          var bid = el.getAttribute('data-qid'), allQ = getAllQuotes();
+          var idx = allQ.findIndex(function (q) { return q.id === bid; });
+          if (idx !== -1) { state.bannerIdx = idx; state.bannerHidden = false; saveState(); renderDailyBoost(); showToast('Updated Daily Boost'); }
+        }
+        else if (act === 'quote-del') {
+          var dq = el.getAttribute('data-qid');
+          state.quotes.custom = state.quotes.custom.filter(function (q) { return q.id !== dq; });
+          saveState(); renderQuotes();
+        }
+        else if (act === 'save-custom-quote') {
+          var txt = ($('customQuoteInput').value || '').trim();
+          if (!txt) { showToast('Write a quote or note first.'); return; }
+          var auth = ($('customQuoteAuthor').value || '').trim() || 'Mine';
+          state.quotes.custom.unshift({ id: uid('cq'), text: txt, mood: 'Mine', by: auth, custom: true });
+          $('customQuoteInput').value = ''; $('customQuoteAuthor').value = '';
+          saveState(); renderQuotes(); showToast('Saved to Mine!');
+        }
+        /* Settings & PWA Kit actions */
+        else if (act === 'set-vibe') { state.vibe = el.getAttribute('data-vibe'); applyTheme(); saveState(); showToast('Vibe updated'); }
+        else if (act === 'reset-scale') {
+          var sc = Number(el.getAttribute('data-scale')) === 10 ? 10 : 9;
+          prof.customScales[sc] = clone(DEFAULT_SCALES[sc]); saveState(); renderSettingsModal(); updateSgpaDisplay(); showToast('Scale reset');
+        }
+        else if (act === 'export-json') {
+          triggerFileDownload(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'jnu-lab-backup.json');
+          showToast('JSON backup downloaded');
+        }
+        else if (act === 'reset-all-prompt') { $('resetConfirmRow').hidden = false; }
+        else if (act === 'cancel-reset-all') { $('resetConfirmRow').hidden = true; }
+        else if (act === 'confirm-reset-all') {
+          safeStore.remove(STORE_KEY); state = makeDemoState(); saveState();
+          $('resetConfirmRow').hidden = true; closeAllModals(); renderAll(); showToast('All data reset');
+        }
+        else if (act === 'dl-pwa') {
+          var fn = el.getAttribute('data-file');
+          if (fn === 'manifest.json') {
+            var man = JSON.stringify({ name: 'JNU Lab — r/jnu', short_name: 'JNU Lab', start_url: './index.html', display: 'standalone', background_color: '#000000', theme_color: '#000000', description: 'SGPA, FGPA, Attendance & daily motivation tool built for JNU students on r/jnu by u/Due-Jellyfish848.' }, null, 2);
+            triggerFileDownload(new Blob([man], { type: 'application/json' }), 'manifest.json');
+          } else if (fn === 'sw.js') {
+            var sw = "// JNU Lab offline cache — built for r/jnu by u/Due-Jellyfish848\nconst CACHE='jnu-lab-cache';\nself.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./index.html']))));\nself.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));\n";
+            triggerFileDownload(new Blob([sw], { type: 'application/javascript' }), 'sw.js');
+          } else {
+            var md = "# JNU Lab — GitHub Pages Deploy\n\nBuilt for r/jnu by u/Due-Jellyfish848.\n\n1. Upload `index.html` (and optionally `manifest.json` + `sw.js`) to your public GitHub repo root.\n2. Open Settings → Pages → Source: Deploy from a branch → main / (root) → Save.\n";
+            triggerFileDownload(new Blob([md], { type: 'text/markdown' }), 'DEPLOY-GITHUB-PAGES.md');
+          }
+          showToast('Downloaded ' + fn);
+        }
+      });
+
+      /* ================= SURGICAL INPUT & CHANGE LISTENERS ================= */
+      document.addEventListener('input', function (e) {
+        var t = e.target;
+        var prof = getProfile();
+        var sem = prof.semesters[prof.activeSemIdx];
+
+        /* Course Name / Credits — NEVER rebuild courseList.innerHTML! */
+        if (t.hasAttribute('data-cfield')) {
+          var card = t.closest('.course-card'); if (!card) return;
+          var c = sem.courses.find(function (x) { return x.id === card.getAttribute('data-cid'); });
+          if (!c) return;
+          var k = t.getAttribute('data-cfield');
+          if (k === 'name' || k === 'credits') {
+            c[k] = k === 'credits' ? Math.max(0, Number(t.value) || 0) : t.value;
+            saveState();
+            updateSgpaDisplay();
+          }
+        } else if (t.hasAttribute('data-pname')) {
+          var pi = Number(t.getAttribute('data-pname'));
+          if (parsedPasteRows[pi]) parsedPasteRows[pi].name = t.value;
+        } else if (t.hasAttribute('data-scale-edit')) {
+          var sc = Number(t.getAttribute('data-scale-edit'));
+          getScaleMap(prof, sc)[t.getAttribute('data-grade')] = Math.max(0, Number(t.value) || 0);
+          saveState(); updateSgpaDisplay();
+        } else if (t.hasAttribute('data-wi-sub')) {
+          attWhatIf[t.getAttribute('data-wi-sub')] = Number(t.value) || 0;
+          renderAttendance();
+        } else if (t.id === 'goalTargetInput') { prof.goalTarget = Number(t.value) || 0; saveState(); renderOverall(); }
+        else if (t.id === 'goalRemSemsInput') { prof.goalRemSems = Math.max(1, Number(t.value) || 1); saveState(); renderOverall(); }
+        else if (t.id === 'goalCrPerSemInput') { prof.goalCrPerSem = Math.max(1, Number(t.value) || 16); saveState(); renderOverall(); }
+        else if (t.id === 'goalSlider') {
+          var ov = calcOverallStats(prof), rem = (Number(prof.goalRemSems) || 2) * (Number(prof.goalCrPerSem) || 16), sv = Number(t.value) || 0;
+          $('goalSliderVal').textContent = round2(sv);
+          $('goalProjVal').textContent = round2((ov.fgpa * ov.gpaCr + sv * rem) / (ov.gpaCr + rem));
+        } else if (t.id === 'convMultInput') { prof.convMult = Number(t.value) || 10; saveState(); renderOverall(); }
+        else if (t.id === 'convOffInput') { prof.convOff = Number(t.value) || 0; saveState(); renderOverall(); }
+        else if (t.id === 'convGpaInput') {
+          var g = Number(t.value) || 0;
+          $('convPctInput').value = gpaToPct(g, prof).toFixed(1);
+          $('conv4Val').textContent = round2(to4Scale(g, prof.scale));
+        } else if (t.id === 'convPctInput') {
+          var gp = pctToGpa(Number(t.value) || 0, prof);
+          $('convGpaInput').value = round2(gp);
+          $('conv4Val').textContent = round2(to4Scale(gp, prof.scale));
+        }
+      });
+
+      document.addEventListener('change', function (e) {
+        var t = e.target;
+        var prof = getProfile();
+        var sem = prof.semesters[prof.activeSemIdx];
+
+        if (t.id === 'profileSelect') { state.activeProfileId = t.value; saveState(); renderGradesTab(); }
+        else if (t.hasAttribute('data-cfield')) {
+          var card = t.closest('.course-card'); if (!card) return;
+          var c = sem.courses.find(function (x) { return x.id === card.getAttribute('data-cid'); });
+          if (!c) return;
+          var k = t.getAttribute('data-cfield');
+          if (k === 'grade' || k === 'type' || k === 'repeatOf') {
+            c[k] = t.value;
+            saveState();
+            updateSgpaDisplay();
+            var meta = card.querySelector('[data-cmeta="' + c.id + '"]');
+            if (meta) {
+              var sm = getSupersededMap(prof);
+              meta.innerHTML = sm[c.id]
+                ? '<span style="color:#FBBF24;">Superseded by repeat (excluded from FGPA)</span>'
+                : esc(c.type || 'Core') + ((c.type === 'Audit' || c.type === 'Tool/Qualifying') ? ' · Excluded from GPA' : '');
+            }
+          }
+        } else if (t.hasAttribute('data-pidx')) {
+          var pi = Number(t.getAttribute('data-pidx'));
+          if (parsedPasteRows[pi]) parsedPasteRows[pi].checked = t.checked;
+        } else if (t.id === 'pngHideNames' || t.id === 'pngIncludeQuote') {
+          renderPngCard();
+        } else if (t.id === 'attGlobalTarget') {
+          state.attendance.globalTarget = Math.max(1, Math.min(100, Number(t.value) || 75)); saveState(); renderAttendance();
+        } else if (t.id === 'attLeaveAsPresent') {
+          state.attendance.leaveAsPresent = t.checked; saveState(); renderAttendance();
+        } else if (t.hasAttribute('data-sfield')) {
+          var scard = t.closest('[data-sub-id]'); if (!scard) return;
+          var sub = state.attendance.subjects.find(function (x) { return x.id === scard.getAttribute('data-sub-id'); });
+          if (!sub) return;
+          var sk = t.getAttribute('data-sfield');
+          sub[sk] = sk === 'target' ? (t.value === '' ? null : Math.max(1, Math.min(100, Number(t.value)))) : Math.max(0, Number(t.value) || 0);
+          saveState(); renderAttendance();
+        } else if (t.hasAttribute('data-msf')) {
+          var mrow = t.closest('[data-ms-idx]'); if (!mrow) return;
+          var mi = Number(mrow.getAttribute('data-ms-idx'));
+          var mk = t.getAttribute('data-msf');
+          prof.manualSemesters[mi][mk] = mk === 'name' ? t.value : (Number(t.value) || 0);
+          saveState(); renderOverall();
+        } else if (t.id === 'convPresetSelect') {
+          prof.convPreset = t.value; saveState(); renderOverall();
+        } else if (t.id === 'optCountF') {
+          state.countF = t.checked; saveState(); updateSgpaDisplay();
+        } else if (t.id === 'optCountBoth') {
+          state.countBothRepeats = t.checked; saveState(); updateSgpaDisplay();
+        } else if (t.id === 'importJsonFile') {
+          var f = t.files && t.files[0]; if (!f) return;
+          var rd = new FileReader();
+          rd.onload = function () {
+            try {
+              state = sanitizeState(JSON.parse(String(rd.result)));
+              saveState(); closeAllModals(); renderAll(); showToast('Backup imported!');
+            } catch (_) { showToast('Invalid JSON backup file.'); }
+          };
+          rd.readAsText(f); t.value = '';
+        }
+      });
+
+      /* ================= SAFE INITIALIZATION ================= */
+      try {
+        decodeShareHash();
+        renderAll();
+      } catch (err) {
+        showErrorBanner(err && err.message ? err.message : 'Initialization failed');
+      }
+    })();
+  </script>
+</body>
+</html>
